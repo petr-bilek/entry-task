@@ -49,6 +49,8 @@ services:
     # `make e2e-backend` resets its database and starts it.
     backend-e2e:
         image: '${COMPOSE_PROJECT_NAME}-backend'
+        # Built by backend in the same `up`; without this a fresh machine would try to pull it from a registry.
+        pull_policy: never
         profiles: [e2e]
         environment:
             SERVER_NAME: ':80'
