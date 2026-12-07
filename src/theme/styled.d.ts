@@ -4,6 +4,7 @@ import type {
   fontFamily,
   fontSizes,
   fontWeights,
+  gradients,
   monoFontFamily,
   radii,
   shadows,
@@ -18,6 +19,7 @@ declare module 'styled-components' {
     fontSizes: typeof fontSizes;
     fontWeights: typeof fontWeights;
     radii: typeof radii;
+    gradients: typeof gradients;
     shadows: typeof shadows;
   }
 }

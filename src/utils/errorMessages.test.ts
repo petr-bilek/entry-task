@@ -1,6 +1,9 @@
 import {ApiError} from '../api/client';
 import type {Problem} from '../api/types';
-import {errorMessages, SESSION_USER_MISMATCH} from './errorMessages';
+import {errorMessages} from './errorMessages';
+
+// The type the backend sends (SessionUserListener), written out so that a typo in the module fails the test.
+const SESSION_USER_MISMATCH = 'urn:zentask:problem:session-user-mismatch';
 
 const apiError = (method: string, path: string, status: number, problem: Partial<Problem> = {}) =>
   new ApiError(status, {type: 'about:blank', title: 'Error', status, ...problem}, method, path);

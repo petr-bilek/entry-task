@@ -17,7 +17,6 @@ export const colors = {
     grayHover: '#E6E8EF',
     grayLightest: '#F1F2F6',
     white: '#FFFFFF',
-    avatar: 'linear-gradient(135deg, #C99A6B, #7A5233)',
   },
   border: {
     brand: '#0F62FE',
@@ -47,6 +46,11 @@ export const radii = {
   control: '6px',
   menu: '8px',
   card: '16px',
+} as const;
+
+// Backgrounds (background or background-image), not colours.
+export const gradients = {
+  avatar: 'linear-gradient(135deg, #C99A6B, #7A5233)',
 } as const;
 
 export const shadows = {
