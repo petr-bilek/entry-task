@@ -9,7 +9,8 @@ services:
       # Development-only credentials, also in backend/.env (DATABASE_URL).
       POSTGRES_PASSWORD: '!ChangeMe!'
     healthcheck:
-      test: ['CMD', 'pg_isready', '-U', 'zentask', '-d', 'zentask']
+      # TCP, not the unix socket: the temporary initdb server listens only on the socket.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'zentask', '-d', 'zentask']
       interval: 10s
       timeout: 5s
       retries: 5

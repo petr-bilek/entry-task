@@ -4,7 +4,7 @@
 # ports, so several checkouts can run side by side. An existing .env is never touched.
 .env:
 	@if [ "$$(git rev-parse --git-dir)" != "$$(git rev-parse --git-common-dir)" ]; then \
-		name=$$(basename "$$PWD"); name=$${name#entry-task-}; \
+		name=$$(basename "$$PWD"); name=$$(printf '%s' "$${name#entry-task-}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9_-' '-'); \
 		offset=$$(( $$(printf '%s' "$$name" | cksum | cut -d ' ' -f 1) % 100 + 1 )); \
 		while nc -z 127.0.0.1 $$((8080 + offset)) || nc -z 127.0.0.1 $$((5173 + offset)) \
 			|| nc -z 127.0.0.1 $$((8280 + offset)) || nc -z 127.0.0.1 $$((5373 + offset)); do \
@@ -32,6 +32,7 @@ test-phpunit: up
 	docker compose exec -T backend php bin/phpunit
 
 test-phpstan: up
+	docker compose exec -T backend php bin/console cache:warmup
 	docker compose exec -T backend vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
 test-frontend: .env
