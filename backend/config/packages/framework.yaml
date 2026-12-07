@@ -2,6 +2,10 @@
 framework:
     secret: '%env(APP_SECRET)%'
 
+    # The Origin check compares with the Host header; without this list a DNS rebinding page would pass it.
+    # Any other Host gets 400.
+    trusted_hosts: ['^localhost$', '^127\.0\.0\.1$']
+
     # Session cookie until the browser closes, dropped after about 24 h without a request (plan-zentask D24).
     # The name comes from Compose: one cookie per checkout and environment, browsers do not separate cookies by port.
     session:

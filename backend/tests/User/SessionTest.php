@@ -15,6 +15,14 @@ final class SessionTest extends ApiTestCase
         $this->assertProblem(401);
     }
 
+    public function testUnauthorizedResponseStartsNoSession(): void
+    {
+        $this->client->request('GET', '/api/me');
+
+        $this->assertProblem(401);
+        self::assertFalse($this->client->getResponse()->headers->has('Set-Cookie'));
+    }
+
     public function testLogoutEndsTheSession(): void
     {
         $this->register('Anette');

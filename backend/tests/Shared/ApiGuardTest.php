@@ -56,6 +56,26 @@ final class ApiGuardTest extends ApiTestCase
         $this->assertProblem(415);
     }
 
+    public function testUntrustedHostIsRejected(): void
+    {
+        // DNS rebinding: the attacker's name resolves to 127.0.0.1, so Origin and Host match each other.
+        $server = ['HTTP_HOST' => 'attacker.example', 'HTTP_ORIGIN' => 'http://attacker.example'];
+        $this->sendJson('POST', '/api/auth/register', ['username' => 'Anette', 'password' => 'password1'], $server);
+
+        $this->assertProblem(400);
+
+        $this->client->restart();
+        $this->register('Anette');
+        self::assertResponseStatusCodeSame(201);
+    }
+
+    public function testLoopbackIpHostIsTrusted(): void
+    {
+        $this->client->request('GET', '/api/me', server: ['HTTP_HOST' => '127.0.0.1']);
+
+        $this->assertProblem(401);
+    }
+
     public function testBodyMustBeJson(): void
     {
         $body = '{"username":"Anette","password":"password1"}';
