@@ -100,7 +100,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       <StartError>
         <Alert
           action={
-            <Button $variant="ghost" disabled={me.isFetching} onClick={() => void me.refetch()}>
+            <Button $variant="ghost" onClick={() => void me.refetch()}>
               {t('common.tryAgain')}
             </Button>
           }
