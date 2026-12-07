@@ -9,3 +9,14 @@
 
 controllers:
     resource: routing.controllers
+
+# Handled by the firewall (json_login, logout); the routes only make the paths exist.
+api_auth_login:
+    path: /api/auth/login
+    methods: [POST]
+    # json_login handles only JSON requests; without this an empty body would fall through to the missing controller.
+    defaults: { _format: json }
+
+api_auth_logout:
+    path: /api/auth/logout
+    methods: [POST]

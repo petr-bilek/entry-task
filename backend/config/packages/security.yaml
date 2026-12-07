@@ -1,0 +1,38 @@
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    providers:
+        app_user:
+            id: App\User\Infrastructure\UserProvider
+
+    firewalls:
+        main:
+            lazy: true
+            provider: app_user
+            entry_point: App\Shared\UI\Http\AuthenticationEntryPoint
+            json_login:
+                check_path: api_auth_login
+                success_handler: App\User\UI\Http\LoginSuccessHandler
+                failure_handler: App\User\UI\Http\LoginFailureHandler
+            # Symfony defaults: 5 attempts per minute per username and IP (plan-zentask-f1 D3).
+            login_throttling: ~
+            logout:
+                # A route name, not a path: the route accepts only POST, so GET gets 405.
+                path: api_auth_logout
+
+    # Note: Only the *first* matching rule is applied
+    access_control:
+        - { path: ^/api/auth/, roles: PUBLIC_ACCESS }
+        - { path: ^/api/, roles: IS_AUTHENTICATED }
+
+when@test:
+    security:
+        password_hashers:
+            # Password hashers are resource-intensive by design to ensure security.
+            # In tests, it's safe to reduce their cost to improve performance.
+            Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
+                algorithm: auto
+                cost: 4 # Lowest possible value for bcrypt
+                time_cost: 3 # Lowest possible value for argon
+                memory_cost: 10 # Lowest possible value for argon

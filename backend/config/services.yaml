@@ -21,3 +21,10 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        # The mock session storage hard-codes the cookie name MOCKSESSID; tests check the configured name.
+        session.storage.factory.mock_file:
+            class: Symfony\Component\HttpFoundation\Session\Storage\MockFileSessionStorageFactory
+            arguments: ['%kernel.cache_dir%/sessions', '%env(SESSION_NAME)%']

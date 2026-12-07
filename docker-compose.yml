@@ -23,19 +23,21 @@ services:
         build: ./backend
         environment:
             SERVER_NAME: ':80'
+            # One session cookie per stack: browsers do not separate cookies by port.
+            SESSION_NAME: '${COMPOSE_PROJECT_NAME}_dev'
         ports:
-            - '${BACKEND_PORT:-8080}:80'
+            - '127.0.0.1:${BACKEND_PORT:-8080}:80'
         volumes:
             - ./backend:/app
         depends_on:
             database:
                 condition: service_healthy
         healthcheck:
-            # The server starts only after composer install and migrations. Until /api/me exists, the router answers 404.
+            # The server starts only after composer install and migrations; /api/me answers 401 without a session.
             test:
                 [
                     'CMD-SHELL',
-                    '[ "$$(curl -s -o /dev/null -w ''%{http_code}'' http://localhost/api/me)" = 404 ]',
+                    '[ "$$(curl -s -o /dev/null -w ''%{http_code}'' http://localhost/api/me)" = 401 ]',
                 ]
             interval: 10s
             timeout: 5s
