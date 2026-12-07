@@ -59,6 +59,9 @@ Build it against your own API, matching the prototype in `prototype/index.html`.
 - For unit testing, [Jest](https://jestjs.io/) is already installed
 - Use our prettier, eslint, and typescript config for static testing
   `npm run lint`, `npm run format:check`, `npm run typecheck`
+- `npm start` proxies `/api` to the backend on `127.0.0.1:$BACKEND_PORT` (from `.env`, default 8080), so the
+  browser calls the API on the frontend's own origin
+- End-to-end tests (Playwright) live in `tests/e2e/`: `make e2e` starts the e2e backend and runs them
 
 ## Before you submit
 

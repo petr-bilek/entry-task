@@ -1,0 +1,8 @@
+{
+  "name": "zentask-e2e",
+  "private": true,
+  "description": "Playwright tests of the page stories (pages/<page>/); run them with make e2e.",
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

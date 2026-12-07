@@ -51,3 +51,4 @@ Thumbs.db
 
 prototype
 backend/
+tests/e2e/

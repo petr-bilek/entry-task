@@ -1,4 +1,7 @@
-.PHONY: up down clean e2e-backend cs openapi test test-phpunit test-phpstan test-cs test-openapi test-frontend check
+.PHONY: up down clean e2e-backend e2e cs openapi test test-phpunit test-phpstan test-cs test-openapi test-frontend check
+
+# Per-checkout ports (.env.example); make e2e passes BACKEND_E2E_PORT to Playwright.
+-include .env
 
 up:
 	docker compose up -d --wait
@@ -23,6 +26,16 @@ e2e-backend: up
 	$(E2E_COMPOSE) exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:database:create --no-interaction
 	$(E2E_COMPOSE) exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
 	$(E2E_COMPOSE) up -d --wait backend-e2e
+
+# Story tests (tests/e2e/pages/<page>/) on desktop and mobile against backend-e2e; Playwright starts its own Vite.
+# One page F=…, one story G=@ID, stability R=3. Its packages are reinstalled when the lockfile is newer than the
+# install; playwright install does nothing when the browser is there.
+e2e:
+	$(E2E_COMPOSE) up -d --wait backend-e2e
+	@test -d node_modules || npm ci --ignore-scripts
+	@cd tests/e2e && { test node_modules/.package-lock.json -nt package-lock.json || npm ci --ignore-scripts; } \
+		&& npm exec --no -- playwright install chromium \
+		&& BACKEND_E2E_PORT=$(BACKEND_E2E_PORT) npm exec --no -- playwright test --project=desktop --project=mobile $(F) $(if $(G),--grep '$(G)') $(if $(R),--repeat-each=$(R))
 
 cs: up
 	docker compose exec -T backend vendor/bin/php-cs-fixer fix
