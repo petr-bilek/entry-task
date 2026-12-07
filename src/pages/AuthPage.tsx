@@ -5,7 +5,7 @@ import {Link} from 'react-router';
 import styled from 'styled-components';
 import {login, register} from '../api/auth';
 import forwardIcon from '../assets/icons/icon-forward.svg';
-import logo from '../assets/logo.svg';
+import logo from '../assets/logo-wordmark.svg';
 import {useAuth} from '../auth/AuthProvider';
 import {Alert} from '../components/Alert';
 import {Button} from '../components/Button';
@@ -67,6 +67,7 @@ function AuthPage({kind}: {kind: 'login' | 'register'}) {
   const {notice, signIn} = useAuth();
   const [errors, setErrors] = useState<ErrorMessages>({fields: {}});
   const form = useRef<HTMLFormElement>(null);
+  const formAlert = useRef<HTMLDivElement>(null);
   const {mutate, isPending} = useMutation({
     mutationFn: kind === 'login' ? login : register,
     onSuccess: signIn,
@@ -83,13 +84,17 @@ function AuthPage({kind}: {kind: 'login' | 'register'}) {
     if (!username.trim()) fields.username = {key: 'form.mandatory'};
     if (!password) fields.password = {key: 'form.mandatory'};
     setErrors({fields});
-    if (!Object.keys(fields).length) mutate({username, password});
+    // Login trims like the prototype (the backend does not); registration leaves it to the backend.
+    if (!Object.keys(fields).length) {
+      mutate({username: kind === 'login' ? username.trim() : username, password});
+    }
   };
 
   // The disabled button drops the focus during the request: it goes to the first field with an error, whose message
-  // a screen reader then reads.
+  // a screen reader then reads, or to the message of the form (401, 429, 5xx).
   useEffect(() => {
-    form.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+    const field = form.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]');
+    (field ?? formAlert.current)?.focus();
   }, [errors]);
 
   const other = kind === 'login' ? 'register' : 'login';
@@ -105,7 +110,11 @@ function AuthPage({kind}: {kind: 'login' | 'register'}) {
       <Card>
         <Title>{t(`${kind}.title`)}</Title>
         <Intro>{t(`${kind}.intro`)}</Intro>
-        {errors.message && <Alert>{messageText(t, errors.message)}</Alert>}
+        {errors.message && (
+          <Alert ref={formAlert} tabIndex={-1}>
+            {messageText(t, errors.message)}
+          </Alert>
+        )}
         <form ref={form} noValidate onSubmit={submit}>
           <TextField
             id="username"

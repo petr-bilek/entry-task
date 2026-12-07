@@ -71,8 +71,10 @@ export function AuthProvider({children}: {children: ReactNode}) {
       if (!(error instanceof ApiError)) return;
       if (error.problem?.type === SESSION_USER_MISMATCH) {
         setNotice({key: 'error.sessionUserMismatch'});
+        // A failed refetch keeps the app with the last user: the error goes to the notice, not to the start screen.
         void queryClient
-          .refetchQueries({queryKey: ['me']})
+          .refetchQueries({queryKey: ['me']}, {throwOnError: true})
+          .catch((refetchError: unknown) => setNotice(errorMessages(refetchError).message))
           .finally(() => queryClient.removeQueries({queryKey: ['todos']}));
       } else if (error.status === 401 && error.path !== '/api/auth/login') {
         setUser(queryClient, null);
@@ -92,7 +94,8 @@ export function AuthProvider({children}: {children: ReactNode}) {
   }, [queryClient]);
 
   if (me.isPending) return <Spinner />;
-  if (me.isError) {
+  // Only without a user loaded: a failed refetch after a 409 keeps the app (notice above).
+  if (me.isError && me.data === undefined) {
     return (
       <StartError>
         <Alert
@@ -109,7 +112,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
   }
 
   const auth: Auth = {
-    user: me.data,
+    user: me.data ?? null,
     notice,
     signIn: (user) => {
       setNotice(undefined);

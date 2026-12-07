@@ -1,6 +1,6 @@
 import {useTranslation} from 'react-i18next';
 import styled from 'styled-components';
-import logo from '../assets/logo.svg';
+import logo from '../assets/logo-wordmark.svg';
 import {useAuth} from '../auth/AuthProvider';
 import {fontSizes, fontWeights} from '../theme/tokens';
 import {Avatar} from './Avatar';

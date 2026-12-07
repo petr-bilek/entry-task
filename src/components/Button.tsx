@@ -49,8 +49,4 @@ export const Button = styled.button<{$variant?: Variant; $block?: boolean}>`
     opacity: 0.6;
     cursor: default;
   }
-
-  @media (max-width: 480px) {
-    width: 100%;
-  }
 `;

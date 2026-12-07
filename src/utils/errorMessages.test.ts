@@ -1,6 +1,6 @@
 import {ApiError} from '../api/client';
 import type {Problem} from '../api/types';
-import {errorMessages, formErrorMessages} from './errorMessages';
+import {errorMessages, formErrorMessages, messageText} from './errorMessages';
 
 // The type the backend sends (SessionUserListener), written out so that a typo in the module fails the test.
 const SESSION_USER_MISMATCH = 'urn:zentask:problem:session-user-mismatch';
@@ -84,5 +84,17 @@ describe('formErrorMessages', () => {
       message: {key: 'error.invalidCredentials'},
       fields: {},
     });
+  });
+});
+
+describe('messageText', () => {
+  const t = (key: string) => `translated ${key}`;
+
+  test('a key goes through the translation', () => {
+    expect(messageText(t, {key: 'error.generic'})).toBe('translated error.generic');
+  });
+
+  test('a text from the API is shown as it is', () => {
+    expect(messageText(t, {text: 'No todo keys are left.'})).toBe('No todo keys are left.');
   });
 });

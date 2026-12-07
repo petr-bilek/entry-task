@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import type {ReactNode, Ref} from 'react';
 import styled from 'styled-components';
 import {colors, fontSizes, radii} from '../theme/tokens';
 
@@ -15,12 +15,25 @@ const Box = styled.div`
   background: ${colors.fill.white};
   color: ${colors.text.danger};
   font-size: ${fontSizes.text.small};
+
+  /* Focused by script after a failed submit, not a control: no focus ring. */
+  &:focus {
+    outline: none;
+  }
 `;
 
-// An error message; action is a button next to it ("Try again").
-export function Alert({children, action}: {children: ReactNode; action?: ReactNode}) {
+type Props = {
+  children: ReactNode;
+  // A button next to the message ("Try again").
+  action?: ReactNode;
+  // ref and tabIndex -1 let a form move the focus to its message.
+  ref?: Ref<HTMLDivElement>;
+  tabIndex?: number;
+};
+
+export function Alert({children, action, ref, tabIndex}: Props) {
   return (
-    <Box role="alert">
+    <Box role="alert" ref={ref} tabIndex={tabIndex}>
       <span>{children}</span>
       {action}
     </Box>

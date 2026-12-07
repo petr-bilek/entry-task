@@ -53,7 +53,8 @@ const Item = styled.button<{$danger?: boolean}>`
 
 export type MenuItem = {label: string; onSelect: () => void; danger?: boolean};
 
-// A button that opens a list of actions under it; a click outside, Escape or Tab to another element closes it.
+// A disclosure: a button that shows a list of action buttons under it (no menu roles, so no arrow keys expected; Tab
+// reaches the actions). A click outside, Escape or Tab to another element closes it.
 export function Menu({trigger, items}: {trigger: ReactNode; items: MenuItem[]}) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -90,7 +91,6 @@ export function Menu({trigger, items}: {trigger: ReactNode; items: MenuItem[]}) 
       <Trigger
         ref={triggerButton}
         type="button"
-        aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(!open)}
@@ -98,14 +98,12 @@ export function Menu({trigger, items}: {trigger: ReactNode; items: MenuItem[]}) 
         {trigger}
       </Trigger>
       {open && (
-        <List id={id} role="menu">
-          {items.map(({label, onSelect, danger}, index) => (
+        <List id={id}>
+          {items.map(({label, onSelect, danger}) => (
             <Item
               key={label}
               type="button"
-              role="menuitem"
               $danger={danger}
-              autoFocus={index === 0}
               onClick={() => {
                 setOpen(false);
                 onSelect();
