@@ -10,7 +10,12 @@ use Symfony\Component\Validator\Constraints as Assert;
 final readonly class RegisterRequest
 {
     #[Assert\Length(min: 3, max: 50)]
-    #[Assert\Regex(pattern: User::USERNAME_PATTERN, message: 'Use only letters, digits, dots, underscores and hyphens.')]
+    // htmlPattern is the pattern in OpenAPI: Symfony cannot convert \z on its own.
+    #[Assert\Regex(
+        pattern: User::USERNAME_PATTERN,
+        message: 'Use only letters, digits, dots, underscores and hyphens.',
+        htmlPattern: '^[A-Za-z0-9._-]*$',
+    )]
     public string $username;
 
     // The password hasher limits bytes, not characters.

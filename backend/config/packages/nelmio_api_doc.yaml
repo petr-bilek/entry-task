@@ -1,0 +1,84 @@
+nelmio_api_doc:
+    documentation:
+        info:
+            title: Zentask API
+            version: 1.0.0
+            description: The API authenticates with a session cookie and returns every error as application/problem+json (RFC 9457).
+        # Errors are built by App\Shared\UI\Http\Problem, which has no properties to describe, so their shape is here.
+        components:
+            schemas:
+                Problem:
+                    type: object
+                    required: [type, title, status]
+                    properties:
+                        type: { type: string, example: 'about:blank' }
+                        title: { type: string, example: Not Found }
+                        status: { type: integer, example: 404 }
+                        detail: { type: string }
+                ValidationProblem:
+                    allOf:
+                        - $ref: '#/components/schemas/Problem'
+                        - type: object
+                          required: [violations]
+                          properties:
+                              type: { type: string, example: 'https://symfony.com/errors/validation' }
+                              violations:
+                                  type: array
+                                  items:
+                                      type: object
+                                      required: [propertyPath, title]
+                                      properties:
+                                          propertyPath: { type: string, example: title }
+                                          title: { type: string, example: This value should not be blank. }
+            responses:
+                BadRequest:
+                    description: The body is not valid JSON.
+                    content:
+                        application/problem+json:
+                            schema: { $ref: '#/components/schemas/Problem' }
+                Unauthorized:
+                    description: No session.
+                    content:
+                        application/problem+json:
+                            schema: { $ref: '#/components/schemas/Problem' }
+                ForeignOrigin:
+                    description: The Origin header does not match the API origin.
+                    content:
+                        application/problem+json:
+                            schema: { $ref: '#/components/schemas/Problem' }
+                NotFound:
+                    description: The current user has no todo with this key.
+                    content:
+                        application/problem+json:
+                            schema: { $ref: '#/components/schemas/Problem' }
+                SessionUserMismatch:
+                    description: X-User-Id names another user than the session; nothing is read or written.
+                    content:
+                        application/problem+json:
+                            schema:
+                                allOf:
+                                    - $ref: '#/components/schemas/Problem'
+                                    - type: object
+                                      properties:
+                                          type: { type: string, enum: ['urn:zentask:problem:session-user-mismatch'] }
+                UnsupportedMediaType:
+                    description: The body is not JSON (Content-Type).
+                    content:
+                        application/problem+json:
+                            schema: { $ref: '#/components/schemas/Problem' }
+                ValidationFailed:
+                    description: A field is missing, has a wrong type or breaks a rule.
+                    content:
+                        application/problem+json:
+                            schema: { $ref: '#/components/schemas/ValidationProblem' }
+    models:
+        names:
+            - { alias: User, type: App\User\Application\UserDto }
+            - { alias: Todo, type: App\Todo\Application\TodoDto }
+    html_config:
+        # Swagger UI loads its scripts from public/bundles (assets:install), not from a CDN.
+        assets_mode: bundle
+    areas:
+        default:
+            # The documentation routes themselves are not part of the API.
+            path_patterns: ['^/api(?!/doc)']

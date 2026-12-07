@@ -13,7 +13,10 @@ use App\Todo\Application\Command\UpdateTodo;
 use App\Todo\Application\Query\GetTodoById;
 use App\Todo\Application\Query\GetTodoByKey;
 use App\Todo\Application\Query\ListTodos;
+use App\Todo\Application\TodoDto;
 use App\Todo\Domain\TodoKey;
+use Nelmio\ApiDocBundle\Attribute\Model;
+use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\AsController;
@@ -29,6 +32,14 @@ use Symfony\Component\Uid\Uuid;
  */
 #[AsController]
 #[Route('/api/todos', name: 'api_todos_')]
+#[OA\Parameter(
+    name: 'X-User-Id',
+    description: 'The id of the user the client expects; another session user gets 409. Without the header nothing is checked.',
+    in: 'header',
+    required: false,
+    schema: new OA\Schema(type: 'string', format: 'uuid'),
+)]
+#[OA\Response(response: 401, ref: '#/components/responses/Unauthorized')]
 final readonly class TodoController
 {
     private const string KEY = '/{key<'.TodoKey::PATTERN.'>}';
@@ -37,12 +48,26 @@ final readonly class TodoController
     {
     }
 
+    #[OA\Response(response: 200, description: 'Todos of the current user in the order they were created.', content: new OA\JsonContent(type: 'array', items: new OA\Items(ref: new Model(type: TodoDto::class))))]
+    #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
     #[Route('', name: 'list', methods: ['GET'])]
     public function list(UserId $userId): JsonResponse
     {
         return new JsonResponse($this->queryBus->ask(new ListTodos($userId)));
     }
 
+    #[OA\Response(response: 201, description: 'The created todo.', headers: [
+        new OA\Header(header: 'Location', description: 'The URL of the todo.', schema: new OA\Schema(type: 'string', example: '/api/todos/ZEN00001')),
+    ], content: new Model(type: TodoDto::class))]
+    #[OA\Response(response: 400, ref: '#/components/responses/BadRequest')]
+    #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
+    #[OA\Response(
+        response: 409,
+        description: 'The user has run out of keys, or X-User-Id names another user than the session (type urn:zentask:problem:session-user-mismatch).',
+        content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: '#/components/schemas/Problem')),
+    )]
+    #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
+    #[OA\Response(response: 422, ref: '#/components/responses/ValidationFailed')]
     #[Route('', name: 'create', methods: ['POST'])]
     public function create(UserId $userId, #[MapRequestPayload(acceptFormat: 'json')] TodoRequest $request): JsonResponse
     {
@@ -54,12 +79,22 @@ final readonly class TodoController
         return new JsonResponse($todo, 201, ['Location' => '/api/todos/'.$todo->key]);
     }
 
+    #[OA\Response(response: 200, description: 'The todo.', content: new Model(type: TodoDto::class))]
+    #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
+    #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
     #[Route(self::KEY, name: 'show', methods: ['GET'])]
     public function show(UserId $userId, string $key): JsonResponse
     {
         return new JsonResponse($this->queryBus->ask(new GetTodoByKey($userId, $key)));
     }
 
+    #[OA\Response(response: 200, description: 'The updated todo.', content: new Model(type: TodoDto::class))]
+    #[OA\Response(response: 400, ref: '#/components/responses/BadRequest')]
+    #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
+    #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
+    #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
+    #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
+    #[OA\Response(response: 422, ref: '#/components/responses/ValidationFailed')]
     #[Route(self::KEY, name: 'update', methods: ['PUT'])]
     public function update(UserId $userId, string $key, #[MapRequestPayload(acceptFormat: 'json')] TodoRequest $request): JsonResponse
     {
@@ -68,6 +103,10 @@ final readonly class TodoController
         return new JsonResponse($this->queryBus->ask(new GetTodoByKey($userId, $key)));
     }
 
+    #[OA\Response(response: 204, description: 'The todo is deleted.')]
+    #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
+    #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
+    #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
     #[Route(self::KEY, name: 'delete', methods: ['DELETE'])]
     public function delete(UserId $userId, string $key): Response
     {
@@ -76,12 +115,20 @@ final readonly class TodoController
         return new Response(status: 204);
     }
 
+    #[OA\Response(response: 200, description: 'The todo, done; also when it already was.', content: new Model(type: TodoDto::class))]
+    #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
+    #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
+    #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
     #[Route(self::KEY.'/complete', name: 'complete', methods: ['POST'])]
     public function complete(UserId $userId, string $key): JsonResponse
     {
         return $this->setDone($userId, $key, true);
     }
 
+    #[OA\Response(response: 200, description: 'The todo, not done; also when it already was not.', content: new Model(type: TodoDto::class))]
+    #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
+    #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
+    #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
     #[Route(self::KEY.'/incomplete', name: 'incomplete', methods: ['POST'])]
     public function incomplete(UserId $userId, string $key): JsonResponse
     {

@@ -1,0 +1,496 @@
+openapi: 3.0.0
+info:
+  title: 'Zentask API'
+  description: 'The API authenticates with a session cookie and returns every error as application/problem+json (RFC 9457).'
+  version: 1.0.0
+paths:
+  /api/todos:
+    get:
+      operationId: get_api_todos_list
+      parameters:
+        -
+          name: X-User-Id
+          in: header
+          description: 'The id of the user the client expects; another session user gets 409. Without the header nothing is checked.'
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 'Todos of the current user in the order they were created.'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Todo'
+        '409':
+          $ref: '#/components/responses/SessionUserMismatch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: post_api_todos_create
+      parameters:
+        -
+          name: X-User-Id
+          in: header
+          description: 'The id of the user the client expects; another session user gets 409. Without the header nothing is checked.'
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TodoRequest'
+      responses:
+        '201':
+          description: 'The created todo.'
+          headers:
+            Location:
+              description: 'The URL of the todo.'
+              schema:
+                type: string
+                example: /api/todos/ZEN00001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/ForeignOrigin'
+        '409':
+          description: 'The user has run out of keys, or X-User-Id names another user than the session (type urn:zentask:problem:session-user-mismatch).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  '/api/todos/{key}':
+    get:
+      operationId: get_api_todos_show
+      parameters:
+        -
+          name: X-User-Id
+          in: header
+          description: 'The id of the user the client expects; another session user gets 409. Without the header nothing is checked.'
+          required: false
+          schema:
+            type: string
+            format: uuid
+        -
+          name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '[A-Z]{1,10}[0-9]{1,9}'
+      responses:
+        '200':
+          description: 'The todo.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SessionUserMismatch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      operationId: put_api_todos_update
+      parameters:
+        -
+          name: X-User-Id
+          in: header
+          description: 'The id of the user the client expects; another session user gets 409. Without the header nothing is checked.'
+          required: false
+          schema:
+            type: string
+            format: uuid
+        -
+          name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '[A-Z]{1,10}[0-9]{1,9}'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TodoRequest'
+      responses:
+        '200':
+          description: 'The updated todo.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/ForeignOrigin'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SessionUserMismatch'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      operationId: delete_api_todos_delete
+      parameters:
+        -
+          name: X-User-Id
+          in: header
+          description: 'The id of the user the client expects; another session user gets 409. Without the header nothing is checked.'
+          required: false
+          schema:
+            type: string
+            format: uuid
+        -
+          name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '[A-Z]{1,10}[0-9]{1,9}'
+      responses:
+        '204':
+          description: 'The todo is deleted.'
+        '403':
+          $ref: '#/components/responses/ForeignOrigin'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SessionUserMismatch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  '/api/todos/{key}/complete':
+    post:
+      operationId: post_api_todos_complete
+      parameters:
+        -
+          name: X-User-Id
+          in: header
+          description: 'The id of the user the client expects; another session user gets 409. Without the header nothing is checked.'
+          required: false
+          schema:
+            type: string
+            format: uuid
+        -
+          name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '[A-Z]{1,10}[0-9]{1,9}'
+      responses:
+        '200':
+          description: 'The todo, done; also when it already was.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '403':
+          $ref: '#/components/responses/ForeignOrigin'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SessionUserMismatch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  '/api/todos/{key}/incomplete':
+    post:
+      operationId: post_api_todos_incomplete
+      parameters:
+        -
+          name: X-User-Id
+          in: header
+          description: 'The id of the user the client expects; another session user gets 409. Without the header nothing is checked.'
+          required: false
+          schema:
+            type: string
+            format: uuid
+        -
+          name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '[A-Z]{1,10}[0-9]{1,9}'
+      responses:
+        '200':
+          description: 'The todo, not done; also when it already was not.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '403':
+          $ref: '#/components/responses/ForeignOrigin'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/SessionUserMismatch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/auth/login:
+    post:
+      operationId: post_api_auth_login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+              type: object
+      responses:
+        '200':
+          description: 'Logged in; the response sets the session cookie.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: 'The body is not valid JSON or lacks username or password.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 'Wrong username or password.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/ForeignOrigin'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          description: 'Too many login attempts; try again in a minute.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/auth/logout:
+    post:
+      operationId: post_api_auth_logout
+      responses:
+        '204':
+          description: 'Logged out, also without a session.'
+        '403':
+          $ref: '#/components/responses/ForeignOrigin'
+  /api/me:
+    get:
+      operationId: get_api_me
+      responses:
+        '200':
+          description: 'The logged-in user.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/auth/register:
+    post:
+      operationId: post_api_auth_register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: 'Registered and logged in; the response sets the session cookie.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/ForeignOrigin'
+        '409':
+          description: 'The username is taken.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+components:
+  schemas:
+    User:
+      required:
+        - id
+        - username
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+      type: object
+    Todo:
+      required:
+        - key
+        - title
+        - description
+        - done
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        done:
+          type: boolean
+      type: object
+    Problem:
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          example: 'about:blank'
+        title:
+          type: string
+          example: 'Not Found'
+        status:
+          type: integer
+          example: 404
+        detail:
+          type: string
+      type: object
+    ValidationProblem:
+      allOf:
+        -
+          $ref: '#/components/schemas/Problem'
+        -
+          required:
+            - violations
+          properties:
+            type:
+              type: string
+              example: 'https://symfony.com/errors/validation'
+            violations:
+              type: array
+              items:
+                required:
+                  - propertyPath
+                  - title
+                properties:
+                  propertyPath: { type: string, example: title }
+                  title: { type: string, example: 'This value should not be blank.' }
+                type: object
+          type: object
+    TodoRequest:
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          pattern: '^[^\x00]*$'
+          maxLength: 255
+        description:
+          type: string
+          pattern: '^[^\x00]*$'
+          nullable: true
+          default: null
+          maxLength: 10000
+      type: object
+    RegisterRequest:
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          pattern: '^[A-Za-z0-9._-]*$'
+          maxLength: 50
+          minLength: 3
+        password:
+          type: string
+          maxLength: 4096
+          minLength: 8
+      type: object
+  responses:
+    BadRequest:
+      description: 'The body is not valid JSON.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: 'No session.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ForeignOrigin:
+      description: 'The Origin header does not match the API origin.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: 'The current user has no todo with this key.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    SessionUserMismatch:
+      description: 'X-User-Id names another user than the session; nothing is read or written.'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              -
+                $ref: '#/components/schemas/Problem'
+              -
+                properties:
+                  type: { type: string, enum: ['urn:zentask:problem:session-user-mismatch'] }
+                type: object
+    UnsupportedMediaType:
+      description: 'The body is not JSON (Content-Type).'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: 'A field is missing, has a wrong type or breaks a rule.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ValidationProblem'
+

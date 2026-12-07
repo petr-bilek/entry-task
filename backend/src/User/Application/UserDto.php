@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\User\Application;
 
+use OpenApi\Attributes as OA;
+
 /**
  * The User of the API; public properties are the JSON body.
  */
 final readonly class UserDto
 {
-    public function __construct(public string $id, public string $username)
-    {
+    public function __construct(
+        #[OA\Property(format: 'uuid')]
+        public string $id,
+        public string $username,
+    ) {
     }
 
     /**

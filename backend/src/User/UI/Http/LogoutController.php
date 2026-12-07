@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\UI\Http;
 
+use OpenApi\Attributes as OA;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -14,6 +15,8 @@ use Symfony\Component\Routing\Attribute\Route;
 #[AsController]
 final class LogoutController
 {
+    #[OA\Response(response: 204, description: 'Logged out, also without a session.')]
+    #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
     #[Route('/api/auth/logout', name: 'api_auth_logout', methods: ['POST'])]
     public function __invoke(): never
     {

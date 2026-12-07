@@ -7,6 +7,9 @@ namespace App\User\UI\Http;
 use App\Shared\Application\QueryBus;
 use App\Shared\Domain\UserId;
 use App\User\Application\GetCurrentUser;
+use App\User\Application\UserDto;
+use Nelmio\ApiDocBundle\Attribute\Model;
+use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
@@ -18,6 +21,8 @@ final readonly class MeController
     {
     }
 
+    #[OA\Response(response: 200, description: 'The logged-in user.', content: new Model(type: UserDto::class))]
+    #[OA\Response(response: 401, ref: '#/components/responses/Unauthorized')]
     #[Route('/api/me', name: 'api_me', methods: ['GET'])]
     public function __invoke(UserId $userId): JsonResponse
     {

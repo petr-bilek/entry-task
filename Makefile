@@ -1,4 +1,4 @@
-.PHONY: up down clean cs test test-phpunit test-phpstan test-cs test-frontend check
+.PHONY: up down clean cs openapi test test-phpunit test-phpstan test-cs test-openapi test-frontend check
 
 up:
 	docker compose up -d --wait
@@ -12,7 +12,10 @@ clean:
 cs: up
 	docker compose exec -T backend vendor/bin/php-cs-fixer fix
 
-test: test-phpunit test-phpstan test-cs test-frontend
+openapi: up
+	docker compose exec -T backend php bin/console nelmio:apidoc:dump --format=yaml > backend/openapi.yaml
+
+test: test-phpunit test-phpstan test-cs test-openapi test-frontend
 
 test-phpunit: up
 	docker compose exec -T -e APP_ENV=test backend php bin/console doctrine:database:create --if-not-exists --no-interaction
@@ -25,6 +28,10 @@ test-phpstan: up
 
 test-cs: up
 	docker compose exec -T backend vendor/bin/php-cs-fixer fix --dry-run --diff
+
+test-openapi: up
+	docker compose exec -T backend php bin/console nelmio:apidoc:dump --format=yaml | diff -u backend/openapi.yaml - \
+		|| { echo 'backend/openapi.yaml is out of date: run make openapi'; exit 1; }
 
 test-frontend:
 	npm test
