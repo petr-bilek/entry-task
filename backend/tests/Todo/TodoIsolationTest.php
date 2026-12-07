@@ -67,6 +67,33 @@ final class TodoIsolationTest extends ApiTestCase
         self::assertSame('Original', $this->body()['title']);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function otherCheckedEndpoints(): iterable
+    {
+        yield 'list' => ['GET', '/api/todos'];
+        yield 'create' => ['POST', '/api/todos'];
+        yield 'complete' => ['POST', '/api/todos/ZEN00001/complete'];
+        yield 'incomplete' => ['POST', '/api/todos/ZEN00001/incomplete'];
+    }
+
+    #[DataProvider('otherCheckedEndpoints')]
+    public function testOtherUserIdIsConflictOnEveryEndpoint(string $method, string $uri): void
+    {
+        $this->register('Brenda');
+        $brendaId = $this->currentUserId();
+        $this->client->restart();
+        $this->register('Anette');
+        $this->createTodo('Original');
+
+        $this->sendJson($method, $uri, ['title' => 'Changed'], ['HTTP_X_USER_ID' => $brendaId]);
+
+        $this->assertSessionUserMismatch();
+        $this->client->request('GET', '/api/todos');
+        self::assertSame([['key' => 'ZEN00001', 'title' => 'Original', 'description' => '', 'done' => false]], $this->body());
+    }
+
     public function testOwnUserIdOrNoneIsAccepted(): void
     {
         $this->register('Anette');

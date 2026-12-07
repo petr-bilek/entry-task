@@ -33,8 +33,8 @@ context is in `AGENTS.md`; this file holds review rules only.
 ## Do not flag
 
 - `prototype/**`: the clickable prototype, reference UI, not code under review.
-- `package-lock.json` and `backend/composer.lock` contents; do flag a changed registry, a new package or a missing
-  integrity hash in `package-lock.json`.
+- `package-lock.json` and `backend/composer.lock` contents; do flag a changed registry or a new package in either, and
+  a missing integrity hash in `package-lock.json`.
 
 ## Always check
 
@@ -60,9 +60,10 @@ context is in `AGENTS.md`; this file holds review rules only.
 At the end of the summary add a "For human review" section: places in the diff from these areas, even if nothing was
 found there, one sentence each on what changes:
 
-- build and dependencies: `package.json`, `vite.config.ts`, `Makefile`, `docker-compose.yml`, `backend/Dockerfile`,
-  `backend/composer.json`
-- auth and data: `backend/config/packages/security.yaml`, `backend/migrations/**`
+- build and dependencies: `package.json`, `vite.config.ts`, `Makefile`, `docker-compose.yml`,
+  `docker-compose.e2e.yml`, `backend/Dockerfile`, `backend/docker-entrypoint.sh`, `backend/composer.json`
+- auth and data: `backend/config/packages/security.yaml`, `backend/config/packages/framework.yaml`,
+  `backend/migrations/**`
 - review rules: `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, `.claude/**`
 
 ## Who is the attacker

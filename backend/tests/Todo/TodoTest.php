@@ -187,6 +187,58 @@ final class TodoTest extends ApiTestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function writesWithBody(): iterable
+    {
+        yield 'create' => ['POST', '/api/todos'];
+        yield 'update' => ['PUT', '/api/todos/ZEN00001'];
+    }
+
+    #[DataProvider('writesWithBody')]
+    public function testUnreadableBodyIsBadRequestAndChangesNothing(string $method, string $uri): void
+    {
+        $this->createTodo('Original');
+
+        $this->sendJson($method, $uri, '{"title":');
+
+        $this->assertProblem(400);
+        $this->assertOnlyOriginalTodo();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function writes(): iterable
+    {
+        yield from self::writesWithBody();
+        yield 'delete' => ['DELETE', '/api/todos/ZEN00001'];
+        yield 'complete' => ['POST', '/api/todos/ZEN00001/complete'];
+        yield 'incomplete' => ['POST', '/api/todos/ZEN00001/incomplete'];
+    }
+
+    #[DataProvider('writes')]
+    public function testForeignOriginCannotWriteAndChangesNothing(string $method, string $uri): void
+    {
+        $this->createTodo('Original');
+
+        $this->sendJson($method, $uri, ['title' => 'Changed'], ['HTTP_ORIGIN' => 'http://evil.example']);
+
+        $this->assertProblem(403);
+        $this->assertOnlyOriginalTodo();
+    }
+
+    public function testUpdateBodyMustBeJson(): void
+    {
+        $this->createTodo('Original');
+
+        $this->sendJson('PUT', '/api/todos/ZEN00001', '{"title":"Changed"}', ['CONTENT_TYPE' => 'text/plain']);
+
+        $this->assertProblem(415);
+        $this->assertOnlyOriginalTodo();
+    }
+
     public function testBodyMustBeJsonButWritesWithoutBodyNeedNoContentType(): void
     {
         $this->sendJson('POST', '/api/todos', '{"title":"A"}', ['CONTENT_TYPE' => 'text/plain']);
@@ -198,5 +250,11 @@ final class TodoTest extends ApiTestCase
 
         $this->client->request('DELETE', '/api/todos/ZEN00001');
         self::assertResponseStatusCodeSame(204);
+    }
+
+    private function assertOnlyOriginalTodo(): void
+    {
+        $this->client->request('GET', '/api/todos');
+        self::assertSame([['key' => 'ZEN00001', 'title' => 'Original', 'description' => '', 'done' => false]], $this->body());
     }
 }

@@ -92,7 +92,7 @@ final class ApiGuardTest extends ApiTestCase
 
     public function testUnknownPathIsProblemWhateverTheAcceptHeader(): void
     {
-        $this->client->request('GET', '/api/neni', server: ['HTTP_ACCEPT' => 'text/html']);
+        $this->client->request('GET', '/api/missing', server: ['HTTP_ACCEPT' => 'text/html']);
 
         $this->assertProblem(404);
         self::assertSame('about:blank', $this->body()['type']);

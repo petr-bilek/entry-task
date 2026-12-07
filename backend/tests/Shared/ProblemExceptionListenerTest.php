@@ -27,4 +27,21 @@ final class ProblemExceptionListenerTest extends KernelTestCase
         self::assertSame(409, $response->getStatusCode());
         self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
     }
+
+    public function testServerErrorOutsideDebugHidesTheException(): void
+    {
+        $event = new ExceptionEvent(self::bootKernel(), Request::create('/api/x'), HttpKernelInterface::MAIN_REQUEST, new \RuntimeException('secret detail'));
+
+        (new ProblemExceptionListener(false))($event);
+
+        $response = $event->getResponse();
+        self::assertNotNull($response);
+        self::assertSame(500, $response->getStatusCode());
+        self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
+        $content = (string) $response->getContent();
+        $body = json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
+        \assert(\is_array($body));
+        self::assertArrayNotHasKey('detail', $body);
+        self::assertStringNotContainsString('secret detail', $content);
+    }
 }
