@@ -11,7 +11,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Write side only: responses carry UserView, controllers get UserId.
+ * Write side only: responses carry UserDto, controllers get UserId.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'app_user')]

@@ -21,10 +21,8 @@ use Symfony\Component\Validator\Exception\ValidationFailedException;
 #[AsEventListener(event: KernelEvents::EXCEPTION, priority: -64)]
 final readonly class ProblemExceptionListener
 {
-    public function __construct(
-        #[Autowire('%kernel.debug%')]
-        private bool $debug,
-    ) {
+    public function __construct(#[Autowire('%kernel.debug%')] private bool $debug)
+    {
     }
 
     public function __invoke(ExceptionEvent $event): void

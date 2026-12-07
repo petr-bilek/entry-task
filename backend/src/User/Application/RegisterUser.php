@@ -8,10 +8,7 @@ use App\Shared\Domain\UserId;
 
 final readonly class RegisterUser
 {
-    public function __construct(
-        public UserId $userId,
-        public string $username,
-        public string $password,
-    ) {
+    public function __construct(public UserId $userId, public string $username, public string $password)
+    {
     }
 }

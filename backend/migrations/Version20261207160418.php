@@ -16,7 +16,15 @@ final class Version20261207160418 extends AbstractMigration
 
     public function up(Schema $schema): void
     {
-        $this->addSql('CREATE TABLE app_user (id UUID NOT NULL, username VARCHAR(50) NOT NULL, username_canonical VARCHAR(50) NOT NULL, password VARCHAR(255) NOT NULL, PRIMARY KEY (id))');
+        $this->addSql(<<<'SQL'
+            CREATE TABLE app_user (
+                id UUID NOT NULL,
+                username VARCHAR(50) NOT NULL,
+                username_canonical VARCHAR(50) NOT NULL,
+                password VARCHAR(255) NOT NULL,
+                PRIMARY KEY (id)
+            )
+            SQL);
         $this->addSql('CREATE UNIQUE INDEX UNIQ_88BDF3E992FC23A8 ON app_user (username_canonical)');
     }
 

@@ -15,10 +15,8 @@ use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 #[AsMessageHandler(bus: 'command.bus')]
 final readonly class RegisterUserHandler
 {
-    public function __construct(
-        private UserRepository $users,
-        private PasswordHasherFactoryInterface $hashers,
-    ) {
+    public function __construct(private UserRepository $users, private PasswordHasherFactoryInterface $hashers)
+    {
     }
 
     public function __invoke(RegisterUser $command): void

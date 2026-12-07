@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class Problem
 {
     /**
-     * @param array<mixed> $body overrides and extra members, e.g. "violations"
+     * @param array<mixed> $body    overrides and extra members, e.g. "violations"
      * @param array<mixed> $headers
      */
     public static function response(int $status, ?string $detail = null, array $body = [], array $headers = []): JsonResponse

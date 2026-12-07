@@ -7,21 +7,17 @@ namespace App\User\Application;
 /**
  * The User of the API; public properties are the JSON body.
  */
-final readonly class UserView
+final readonly class UserDto
 {
-    public function __construct(
-        public string $id,
-        public string $username,
-    ) {
+    public function __construct(public string $id, public string $username)
+    {
     }
 
     /**
-     * @param array<string, mixed> $row
+     * @param array{id: string, username: string} $row
      */
     public static function fromRow(array $row): self
     {
-        \assert(\is_string($row['id']) && \is_string($row['username']));
-
         return new self($row['id'], $row['username']);
     }
 }

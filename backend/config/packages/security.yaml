@@ -13,7 +13,6 @@ security:
             entry_point: App\Shared\UI\Http\AuthenticationEntryPoint
             json_login:
                 check_path: api_auth_login
-                success_handler: App\User\UI\Http\LoginSuccessHandler
                 failure_handler: App\User\UI\Http\LoginFailureHandler
             # Symfony defaults: 5 attempts per minute per username and IP (plan-zentask-f1 D3).
             login_throttling: ~
