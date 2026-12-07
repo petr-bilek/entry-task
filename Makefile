@@ -3,22 +3,26 @@
 up:
 	docker compose up -d --wait
 
+# The main stack plus backend-e2e. With -f, docker compose skips docker-compose.override.yml (per-checkout ports),
+# so it is listed here when present.
+E2E_COMPOSE = docker compose -f docker-compose.yml $(if $(wildcard docker-compose.override.yml),-f docker-compose.override.yml) -f docker-compose.e2e.yml
+
 down:
-	docker compose --profile e2e down
+	$(E2E_COMPOSE) down
 
 clean:
-	docker compose --profile e2e down -v
+	$(E2E_COMPOSE) down -v
 
-# Same as DATABASE_URL of backend-e2e in docker-compose.yml.
+# Same as DATABASE_URL of backend-e2e in docker-compose.e2e.yml.
 E2E_DATABASE_URL = 'postgresql://zentask:!ChangeMe!@database:5432/zentask_e2e?serverVersion=19&charset=utf8'
 
 # Stops backend-e2e (its connections would block the drop), recreates its database and starts it again.
 e2e-backend: up
-	docker compose --profile e2e stop backend-e2e
-	docker compose exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:database:drop --force --if-exists --no-interaction
-	docker compose exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:database:create --no-interaction
-	docker compose exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
-	docker compose --profile e2e up -d --wait backend-e2e
+	$(E2E_COMPOSE) stop backend-e2e
+	$(E2E_COMPOSE) exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:database:drop --force --if-exists --no-interaction
+	$(E2E_COMPOSE) exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:database:create --no-interaction
+	$(E2E_COMPOSE) exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+	$(E2E_COMPOSE) up -d --wait backend-e2e
 
 cs: up
 	docker compose exec -T backend vendor/bin/php-cs-fixer fix

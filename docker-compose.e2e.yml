@@ -1,0 +1,34 @@
+# Backend for end-to-end tests: own database and session, same code and image as backend.
+# Used on top of docker-compose.yml; `make e2e-backend` resets its database and starts it.
+services:
+    backend-e2e:
+        image: '${COMPOSE_PROJECT_NAME}-backend'
+        # Built by backend in the same `up`; without this a fresh machine would try to pull it from a registry.
+        pull_policy: never
+        environment:
+            SERVER_NAME: ':80'
+            DATABASE_URL: 'postgresql://zentask:!ChangeMe!@database:5432/zentask_e2e?serverVersion=19&charset=utf8'
+            SESSION_NAME: '${COMPOSE_PROJECT_NAME}_e2e'
+            SESSION_SAVE_PATH: /app/var/sessions/e2e
+        ports:
+            - '127.0.0.1:${BACKEND_E2E_PORT:-8280}:80'
+        volumes:
+            - ./backend:/app
+        depends_on:
+            database:
+                condition: service_healthy
+            # backend runs composer install in the shared backend/vendor first.
+            backend:
+                condition: service_healthy
+        # Same check as backend.
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    '[ "$$(curl -s -o /dev/null -w ''%{http_code}'' http://localhost/api/me)" = 401 ]',
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 3
+            start_period: 5m
+            start_interval: 2s
