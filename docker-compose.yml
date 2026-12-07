@@ -32,8 +32,8 @@ services:
         depends_on:
             database:
                 condition: service_healthy
-        healthcheck:
-            # The server starts only after composer install and migrations; /api/me answers 401 without a session.
+        # The server starts only after composer install and migrations; /api/me answers 401 without a session.
+        healthcheck: &backend-healthcheck
             test:
                 [
                     'CMD-SHELL',
@@ -44,6 +44,28 @@ services:
             retries: 3
             start_period: 5m
             start_interval: 2s
+
+    # Backend for end-to-end tests: own database and session, same code and image as backend.
+    # `make e2e-backend` resets its database and starts it.
+    backend-e2e:
+        image: '${COMPOSE_PROJECT_NAME}-backend'
+        profiles: [e2e]
+        environment:
+            SERVER_NAME: ':80'
+            DATABASE_URL: 'postgresql://zentask:!ChangeMe!@database:5432/zentask_e2e?serverVersion=19&charset=utf8'
+            SESSION_NAME: '${COMPOSE_PROJECT_NAME}_e2e'
+            SESSION_SAVE_PATH: /app/var/sessions/e2e
+        ports:
+            - '127.0.0.1:${BACKEND_E2E_PORT:-8280}:80'
+        volumes:
+            - ./backend:/app
+        depends_on:
+            database:
+                condition: service_healthy
+            # backend runs composer install in the shared backend/vendor first.
+            backend:
+                condition: service_healthy
+        healthcheck: *backend-healthcheck
 
 volumes:
     database_data:

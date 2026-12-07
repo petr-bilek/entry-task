@@ -1,4 +1,4 @@
-.PHONY: up down clean cs openapi test test-phpunit test-phpstan test-cs test-openapi test-frontend check
+.PHONY: up down clean e2e-backend cs openapi test test-phpunit test-phpstan test-cs test-openapi test-frontend check
 
 up:
 	docker compose up -d --wait
@@ -8,6 +8,17 @@ down:
 
 clean:
 	docker compose --profile e2e down -v
+
+# Same as DATABASE_URL of backend-e2e in docker-compose.yml.
+E2E_DATABASE_URL = 'postgresql://zentask:!ChangeMe!@database:5432/zentask_e2e?serverVersion=19&charset=utf8'
+
+# Stops backend-e2e (its connections would block the drop), recreates its database and starts it again.
+e2e-backend: up
+	docker compose --profile e2e stop backend-e2e
+	docker compose exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:database:drop --force --if-exists --no-interaction
+	docker compose exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:database:create --no-interaction
+	docker compose exec -T -e DATABASE_URL=$(E2E_DATABASE_URL) backend php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+	docker compose --profile e2e up -d --wait backend-e2e
 
 cs: up
 	docker compose exec -T backend vendor/bin/php-cs-fixer fix

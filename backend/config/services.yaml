@@ -10,6 +10,8 @@ parameters:
     # Defaults of the todo key (ZEN00001); TodoKey checks the values when a todo is created.
     env(TODO_KEY_PREFIX): ZEN
     env(TODO_KEY_DIGITS): '5'
+    # backend-e2e keeps its sessions apart from backend, which runs in the same environment.
+    env(SESSION_SAVE_PATH): '%kernel.project_dir%/var/sessions/%kernel.environment%'
 
 services:
     # default configuration for services in *this* file

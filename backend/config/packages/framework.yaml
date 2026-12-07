@@ -15,7 +15,7 @@ framework:
         cookie_httponly: true
         cookie_samesite: lax
         cookie_secure: auto
-        save_path: '%kernel.project_dir%/var/sessions/%kernel.environment%'
+        save_path: '%env(SESSION_SAVE_PATH)%'
 
     #esi: true
     #fragments: true
