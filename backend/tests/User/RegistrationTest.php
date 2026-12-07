@@ -101,6 +101,17 @@ final class RegistrationTest extends ApiTestCase
         self::assertSame(['password'], $this->violationPaths());
     }
 
+    public function testValidationProblemDoesNotEchoThePassword(): void
+    {
+        $this->register('Anette', 'Secret7');
+
+        self::assertSame(['password'], $this->violationPaths());
+        self::assertStringNotContainsString('Secret7', (string) $this->client->getResponse()->getContent());
+        $violations = $this->body()['violations'];
+        \assert(\is_array($violations) && \is_array($violations[0]));
+        self::assertSame(['propertyPath', 'title'], array_keys($violations[0]));
+    }
+
     public function testMissingFieldsAndWrongTypes(): void
     {
         $this->sendJson('POST', '/api/auth/register', new \stdClass());

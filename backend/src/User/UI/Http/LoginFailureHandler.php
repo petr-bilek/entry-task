@@ -12,7 +12,7 @@ use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthentication
 use Symfony\Component\Security\Http\Authentication\AuthenticationFailureHandlerInterface;
 
 /**
- * Wrong password and unknown username get the same 401, so the response does not tell which usernames exist.
+ * Answers the same 401 for a wrong password and an unknown username, 429 when login throttling stops the attempt.
  */
 final class LoginFailureHandler implements AuthenticationFailureHandlerInterface
 {

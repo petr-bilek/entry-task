@@ -11,8 +11,10 @@ use Symfony\Component\HttpKernel\Exception\UnsupportedMediaTypeHttpException;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * CSRF defence for /api writes: a foreign Origin gets 403 and a body must be JSON (415).
+ * CSRF defence for writes: a foreign Origin gets 403 and a body must be JSON (415).
  *
+ * It checks every path, not only /api: the router decodes the path, so a prefix test on the raw path
+ * would let /%61pi/auth/login through. The backend serves only the API.
  * Priority 16 runs after routing (32) and before the firewall (8), so it covers login and logout too.
  * A request without Origin passes: browsers always send it on writes, curl and tests do not.
  */
@@ -22,7 +24,7 @@ final class RequestGuardListener
     public function __invoke(RequestEvent $event): void
     {
         $request = $event->getRequest();
-        if (!$event->isMainRequest() || $request->isMethodSafe() || !str_starts_with($request->getPathInfo(), '/api/')) {
+        if (!$event->isMainRequest() || $request->isMethodSafe()) {
             return;
         }
 

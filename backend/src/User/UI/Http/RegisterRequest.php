@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\User\UI\Http;
 
+use App\User\Domain\User;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class RegisterRequest
 {
     #[Assert\Length(min: 3, max: 50)]
-    #[Assert\Regex(pattern: '/^[A-Za-z0-9._-]*$/', message: 'Use only letters, digits, dots, underscores and hyphens.')]
+    #[Assert\Regex(pattern: User::USERNAME_PATTERN, message: 'Use only letters, digits, dots, underscores and hyphens.')]
     public string $username;
 
     // The password hasher limits bytes, not characters.

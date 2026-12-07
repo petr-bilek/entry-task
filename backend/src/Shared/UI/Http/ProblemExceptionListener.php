@@ -11,11 +11,10 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
-use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
 
 /**
- * Renders every error under /api as application/problem+json, whatever the Accept header says.
+ * Renders every error as application/problem+json, whatever the Accept header says; the backend serves only the API.
  *
  * Runs after the error logger (priority 0) and before Symfony's error renderer (priority -128).
  */
@@ -23,7 +22,6 @@ use Symfony\Component\Validator\Exception\ValidationFailedException;
 final readonly class ProblemExceptionListener
 {
     public function __construct(
-        private NormalizerInterface $normalizer,
         #[Autowire('%kernel.debug%')]
         private bool $debug,
     ) {
@@ -31,10 +29,6 @@ final readonly class ProblemExceptionListener
 
     public function __invoke(ExceptionEvent $event): void
     {
-        if (!str_starts_with($event->getRequest()->getPathInfo(), '/api/')) {
-            return;
-        }
-
         $exception = $event->getThrowable();
         // Messenger wraps exceptions thrown by handlers.
         if ($exception instanceof HandlerFailedException) {
@@ -43,9 +37,7 @@ final readonly class ProblemExceptionListener
 
         if ($exception instanceof HttpExceptionInterface) {
             $previous = $exception->getPrevious();
-            $body = $previous instanceof ValidationFailedException
-                ? (array) $this->normalizer->normalize($previous->getViolations())
-                : [];
+            $body = $previous instanceof ValidationFailedException ? self::validationProblem($previous) : [];
             $response = Problem::response($exception->getStatusCode(), $exception->getMessage(), $body, $exception->getHeaders());
         } elseif ($exception instanceof UniqueConstraintViolationException) {
             // Thrown by the flush in the doctrine_transaction middleware, after the handler, so Messenger does not wrap it.
@@ -55,5 +47,20 @@ final readonly class ProblemExceptionListener
         }
 
         $event->setResponse($response);
+    }
+
+    /**
+     * Only the path and the message: Symfony's normalizer would also return the invalid value, e.g. a password.
+     *
+     * @return array<string, mixed>
+     */
+    private static function validationProblem(ValidationFailedException $exception): array
+    {
+        $violations = [];
+        foreach ($exception->getViolations() as $violation) {
+            $violations[] = ['propertyPath' => $violation->getPropertyPath(), 'title' => (string) $violation->getMessage()];
+        }
+
+        return ['type' => 'https://symfony.com/errors/validation', 'title' => 'Validation Failed', 'violations' => $violations];
     }
 }

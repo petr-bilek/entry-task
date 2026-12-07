@@ -23,10 +23,15 @@ final readonly class UserProvider implements UserProviderInterface
     }
 
     /**
-     * Called by json_login with the username as typed (not trimmed, D12).
+     * Called by json_login with the username as typed (not trimmed, D12). A username no account can have
+     * (a space, a null byte) is not looked up and gets the same 401 as an unknown one.
      */
     public function loadUserByIdentifier(string $identifier): User
     {
+        if (1 !== preg_match(User::USERNAME_PATTERN, $identifier)) {
+            throw new UserNotFoundException();
+        }
+
         return $this->entityManager->getRepository(User::class)->findOneBy(['usernameCanonical' => User::canonicalize($identifier)])
             ?? throw new UserNotFoundException();
     }

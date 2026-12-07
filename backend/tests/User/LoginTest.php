@@ -68,6 +68,18 @@ final class LoginTest extends ApiTestCase
         self::assertSame($wrongPassword, $this->client->getResponse()->getContent());
     }
 
+    public function testUsernameOutsideAllowedCharactersIsLikeUnknown(): void
+    {
+        $this->register('Anette');
+        $this->login('Nobody');
+        $unknown = $this->client->getResponse()->getContent();
+
+        $this->login("anette\u{0}x");
+
+        $this->assertProblem(401);
+        self::assertSame($unknown, $this->client->getResponse()->getContent());
+    }
+
     public function testSixthWrongAttemptWithinAMinuteIsThrottled(): void
     {
         $this->register('Anette');

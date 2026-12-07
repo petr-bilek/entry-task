@@ -40,7 +40,20 @@ final class ApiGuardTest extends ApiTestCase
 
         $this->client->request('GET', '/api/me', server: ['HTTP_ORIGIN' => 'http://evil.example']);
 
-        self::assertResponseIsSuccessful();
+        self::assertResponseStatusCodeSame(200);
+    }
+
+    public function testEncodedPathDoesNotSkipTheChecks(): void
+    {
+        $this->register('Anette');
+        $credentials = ['username' => 'Anette', 'password' => 'password1'];
+
+        // The router decodes %61 to "a", so this is the login route.
+        $this->sendJson('POST', '/%61pi/auth/login', $credentials, ['HTTP_ORIGIN' => 'http://evil.example']);
+        $this->assertProblem(403);
+
+        $this->sendJson('POST', '/%61pi/auth/login', $credentials, ['CONTENT_TYPE' => 'text/plain']);
+        $this->assertProblem(415);
     }
 
     public function testBodyMustBeJson(): void
