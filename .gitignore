@@ -51,3 +51,7 @@ Thumbs.db
 *.generated.ts
 *.generated.tsx
 dev--*generated*
+
+# Per-checkout Docker settings (backend/.env is committed)
+/.env
+/docker-compose.override.yml
