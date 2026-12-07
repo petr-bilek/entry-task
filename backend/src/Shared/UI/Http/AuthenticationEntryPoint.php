@@ -19,9 +19,10 @@ final class AuthenticationEntryPoint implements AuthenticationEntryPointInterfac
 
     public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
-        // The firewall has just saved the URL for a redirect after login, which an API never does. Removing it
-        // leaves the session empty, so the 401 does not start a session (and the healthcheck no session file).
-        if ($request->hasSession()) {
+        // On a safe method the firewall has just saved the URL for a redirect after login, which an API never does.
+        // Removing it leaves the session empty, so the 401 does not start a session (and the healthcheck no session
+        // file). Other methods save nothing, and touching the session there would start one.
+        if ($request->hasSession() && $request->getSession()->isStarted()) {
             $this->removeTargetPath($request->getSession(), 'main');
         }
 

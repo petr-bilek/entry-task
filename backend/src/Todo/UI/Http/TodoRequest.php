@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Todo\UI\Http;
+
+use Symfony\Component\Validator\Constraints as Assert;
+
+/**
+ * The body of creating and updating a todo.
+ */
+final readonly class TodoRequest
+{
+    #[Assert\NotBlank]
+    #[Assert\Length(max: 255)]
+    public string $title;
+
+    #[Assert\Length(max: 10000)]
+    public string $description;
+
+    public function __construct(string $title, ?string $description = null)
+    {
+        // Trimmed here because the validator runs right after deserialization; a missing or null description is empty.
+        $this->title = trim($title);
+        $this->description = trim($description ?? '');
+    }
+}

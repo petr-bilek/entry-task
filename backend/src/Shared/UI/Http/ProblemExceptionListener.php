@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Shared\UI\Http;
 
+use App\Todo\Domain\TodoKeyOverflow;
+use App\Todo\Domain\TodoNotFound;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -21,6 +23,12 @@ use Symfony\Component\Validator\Exception\ValidationFailedException;
 #[AsEventListener(event: KernelEvents::EXCEPTION, priority: -64)]
 final readonly class ProblemExceptionListener
 {
+    /** HTTP status of domain exceptions; the domain classes know nothing about HTTP. */
+    private const array DOMAIN_STATUS = [
+        TodoNotFound::class => 404,
+        TodoKeyOverflow::class => 409,
+    ];
+
     public function __construct(#[Autowire('%kernel.debug%')] private bool $debug)
     {
     }
@@ -37,6 +45,8 @@ final readonly class ProblemExceptionListener
             $previous = $exception->getPrevious();
             $body = $previous instanceof ValidationFailedException ? self::validationProblem($previous) : [];
             $response = Problem::response($exception->getStatusCode(), $exception->getMessage(), $body, $exception->getHeaders());
+        } elseif (isset(self::DOMAIN_STATUS[$exception::class])) {
+            $response = Problem::response(self::DOMAIN_STATUS[$exception::class], $exception->getMessage());
         } elseif ($exception instanceof UniqueConstraintViolationException) {
             // Thrown by the flush in the doctrine_transaction middleware, after the handler, so Messenger does not wrap it.
             $response = Problem::response(409, 'The resource already exists.');

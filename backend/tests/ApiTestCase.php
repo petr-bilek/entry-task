@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Functional API tests: DAMA rolls the database back after each test.
@@ -42,6 +45,39 @@ abstract class ApiTestCase extends WebTestCase
     protected function login(string $username, string $password = 'password1'): Response
     {
         return $this->sendJson('POST', '/api/auth/login', ['username' => $username, 'password' => $password]);
+    }
+
+    /**
+     * @param array<string, string> $server
+     */
+    protected function createTodo(string $title = 'Task', ?string $description = null, array $server = []): Response
+    {
+        return $this->sendJson('POST', '/api/todos', ['title' => $title, 'description' => $description], $server);
+    }
+
+    /**
+     * Inserts a todo past the API, e.g. with a key the current configuration would not make.
+     */
+    protected function insertTodo(string $userId, string $key, ?Uuid $id = null): void
+    {
+        static::getContainer()->get(Connection::class)->insert('todo', [
+            'id' => ($id ?? Uuid::v7())->toRfc4122(),
+            'user_id' => $userId,
+            'key' => $key,
+            'title' => $key,
+            'description' => '',
+            'done' => false,
+            'created_at' => '2026-12-07 10:00:00+00',
+        ], ['done' => ParameterType::BOOLEAN]);
+    }
+
+    protected function currentUserId(): string
+    {
+        $this->client->request('GET', '/api/me');
+        $id = $this->body()['id'];
+        \assert(\is_string($id));
+
+        return $id;
     }
 
     /**

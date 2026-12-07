@@ -23,6 +23,16 @@ final class SessionTest extends ApiTestCase
         self::assertFalse($this->client->getResponse()->headers->has('Set-Cookie'));
     }
 
+    public function testUnauthorizedWriteStartsNoSession(): void
+    {
+        $this->sendJson('POST', '/api/todos', ['title' => 'A']);
+
+        $this->assertProblem(401);
+        self::assertFalse($this->client->getResponse()->headers->has('Set-Cookie'));
+        // The test storage sends no cookie for an empty session, a real server does: an id means it was started.
+        self::assertSame('', $this->client->getRequest()->getSession()->getId());
+    }
+
     public function testLogoutEndsTheSession(): void
     {
         $this->register('Anette');

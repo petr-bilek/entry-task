@@ -18,7 +18,7 @@ use Symfony\Component\Uid\Uuid;
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     /** Letters, digits, dots, underscores and hyphens (plan-zentask D26); the length is checked separately. */
-    public const string USERNAME_PATTERN = '/^[A-Za-z0-9._-]*$/';
+    public const string USERNAME_PATTERN = '/^[A-Za-z0-9._-]*\z/';
 
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
