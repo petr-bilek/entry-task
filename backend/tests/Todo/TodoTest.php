@@ -44,6 +44,8 @@ final class TodoTest extends ApiTestCase
         yield 'blank title' => ['   ', '', ['title']];
         yield 'title of a no-break space' => ["\u{00A0}", '', ['title']];
         yield 'title of an ideographic space' => ["\u{3000}", '', ['title']];
+        yield 'NUL in title' => ["Buy\u{0000}milk", '', ['title']];
+        yield 'NUL in description' => ['A', "Buy\u{0000}milk", ['description']];
         yield '255-character title' => [str_repeat('a', 255), '', []];
         yield '256-character title' => [str_repeat('a', 256), '', ['title']];
         yield '10 000-character description' => ['A', str_repeat('a', 10000), []];
@@ -64,6 +66,8 @@ final class TodoTest extends ApiTestCase
             return;
         }
         self::assertSame($violations, $this->violationPaths());
+        $this->client->request('GET', '/api/todos');
+        self::assertSame([], $this->body());
     }
 
     public function testListsTodosInOrderOfCreation(): void
@@ -131,6 +135,12 @@ final class TodoTest extends ApiTestCase
 
         $this->sendJson('PUT', '/api/todos/ZEN00001', ['title' => '']);
         self::assertSame(['title'], $this->violationPaths());
+
+        $this->sendJson('PUT', '/api/todos/ZEN00001', ['title' => "Buy\u{0000}milk"]);
+        self::assertSame(['title'], $this->violationPaths());
+
+        $this->client->request('GET', '/api/todos/ZEN00001');
+        self::assertSame('Old', $this->body()['title']);
     }
 
     /**

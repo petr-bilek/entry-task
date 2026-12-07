@@ -11,11 +11,16 @@ use Symfony\Component\Validator\Constraints as Assert;
  */
 final readonly class TodoRequest
 {
+    // PostgreSQL text cannot hold NUL: the driver would cut the value there and save the rest.
+    private const string NO_NUL = '/^[^\x00]*\z/';
+
     #[Assert\NotBlank]
     #[Assert\Length(max: 255)]
+    #[Assert\Regex(self::NO_NUL)]
     public string $title;
 
     #[Assert\Length(max: 10000)]
+    #[Assert\Regex(self::NO_NUL)]
     public string $description;
 
     public function __construct(string $title, ?string $description = null)
