@@ -1,0 +1,128 @@
+import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query';
+import {createContext, type ReactNode, useContext, useEffect, useState} from 'react';
+import {useTranslation} from 'react-i18next';
+import styled from 'styled-components';
+import {getMe, logout} from '../api/auth';
+import {ApiError} from '../api/client';
+import type {User} from '../api/types';
+import {Alert} from '../components/Alert';
+import {Button} from '../components/Button';
+import {Spinner} from '../components/Spinner';
+import {
+  errorMessages,
+  type Message,
+  messageText,
+  SESSION_USER_MISMATCH,
+} from '../utils/errorMessages';
+
+type Auth = {
+  user: User | null;
+  // A message that outlives navigation: the other user's session (409) or a failed logout.
+  notice: Message | undefined;
+  signIn: (user: User) => void;
+  logOut: () => void;
+};
+
+// The top bar's spacing: nothing else is on the page yet.
+const StartError = styled.div`
+  padding-top: 24px;
+`;
+
+const AuthContext = createContext<Auth | null>(null);
+
+export function useAuth() {
+  const auth = useContext(AuthContext);
+  if (!auth) throw new Error('useAuth is used outside AuthProvider.');
+  return auth;
+}
+
+// A 401 is the state "logged out", not an error.
+async function fetchMe() {
+  try {
+    return await getMe();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
+// Never queryClient.clear(): it drops queries without telling the mounted me query, which would keep the old user.
+function setUser(queryClient: QueryClient, user: User | null) {
+  queryClient.setQueryData(['me'], user);
+  queryClient.removeQueries({queryKey: ['todos']});
+}
+
+export function AuthProvider({children}: {children: ReactNode}) {
+  const {t} = useTranslation();
+  const queryClient = useQueryClient();
+  const [notice, setNotice] = useState<Message>();
+  // Only the events below change me: a refetch on focus would send X-User-Id of whoever logged in in another tab.
+  const me = useQuery({
+    queryKey: ['me'],
+    queryFn: fetchMe,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+  // Any query or mutation: a 401 means the session is gone, a 409 that it belongs to another user now.
+  useEffect(() => {
+    const onError = (error: unknown) => {
+      if (!(error instanceof ApiError)) return;
+      if (error.problem?.type === SESSION_USER_MISMATCH) {
+        setNotice({key: 'error.sessionUserMismatch'});
+        void queryClient
+          .refetchQueries({queryKey: ['me']})
+          .finally(() => queryClient.removeQueries({queryKey: ['todos']}));
+      } else if (error.status === 401 && error.path !== '/api/auth/login') {
+        setUser(queryClient, null);
+      }
+    };
+    const unsubscribeQueries = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'error') onError(event.action.error);
+    });
+    const unsubscribeMutations = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'error') onError(event.action.error);
+    });
+
+    return () => {
+      unsubscribeQueries();
+      unsubscribeMutations();
+    };
+  }, [queryClient]);
+
+  if (me.isPending) return <Spinner />;
+  if (me.isError) {
+    return (
+      <StartError>
+        <Alert
+          action={
+            <Button $variant="ghost" disabled={me.isFetching} onClick={() => void me.refetch()}>
+              {t('common.tryAgain')}
+            </Button>
+          }
+        >
+          {messageText(t, errorMessages(me.error).message!)}
+        </Alert>
+      </StartError>
+    );
+  }
+
+  const auth: Auth = {
+    user: me.data,
+    notice,
+    signIn: (user) => {
+      setNotice(undefined);
+      setUser(queryClient, user);
+    },
+    logOut: () => {
+      setNotice(undefined);
+      logout().then(
+        () => setUser(queryClient, null),
+        (error: unknown) => setNotice(errorMessages(error).message)
+      );
+    },
+  };
+
+  return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+}

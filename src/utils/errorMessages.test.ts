@@ -1,6 +1,6 @@
 import {ApiError} from '../api/client';
 import type {Problem} from '../api/types';
-import {errorMessages} from './errorMessages';
+import {errorMessages, formErrorMessages} from './errorMessages';
 
 // The type the backend sends (SessionUserListener), written out so that a typo in the module fails the test.
 const SESSION_USER_MISMATCH = 'urn:zentask:problem:session-user-mismatch';
@@ -11,7 +11,6 @@ const apiError = (method: string, path: string, status: number, problem: Partial
 test.each([
   ['401 on login', apiError('POST', '/api/auth/login', 401), 'error.invalidCredentials'],
   ['429 on login', apiError('POST', '/api/auth/login', 429), 'error.tooManyAttempts'],
-  ['409 on register', apiError('POST', '/api/auth/register', 409), 'error.usernameTaken'],
   [
     '409 session-user-mismatch on GET',
     apiError('GET', '/api/todos', 409, {type: SESSION_USER_MISMATCH, detail: 'Other user.'}),
@@ -28,6 +27,12 @@ test.each([
   expect(errorMessages(error)).toEqual({message: {key}, fields: {}});
 });
 
+test('409 on register gives the text key at the username', () => {
+  expect(errorMessages(apiError('POST', '/api/auth/register', 409))).toEqual({
+    fields: {username: {key: 'error.usernameTaken'}},
+  });
+});
+
 test('422 gives the API title at its field', () => {
   const error = apiError('POST', '/api/auth/register', 422, {
     violations: [
@@ -36,11 +41,48 @@ test('422 gives the API title at its field', () => {
     ],
   });
 
-  expect(errorMessages(error)).toEqual({fields: {username: 'This value is too short.'}});
+  expect(errorMessages(error)).toEqual({fields: {username: {text: 'This value is too short.'}}});
 });
 
 test('another 409 gives the API detail', () => {
   const error = apiError('POST', '/api/todos', 409, {detail: 'No todo keys are left.'});
 
   expect(errorMessages(error)).toEqual({message: {text: 'No todo keys are left.'}, fields: {}});
+});
+
+describe('formErrorMessages', () => {
+  const credentials = ['username', 'password'];
+
+  test('a 422 at a field of the form gives the text at the field', () => {
+    const error = apiError('POST', '/api/auth/register', 422, {
+      violations: [
+        {propertyPath: 'username', title: 'This value is too short.'},
+        {propertyPath: 'email', title: 'This value is not valid.'},
+      ],
+    });
+
+    expect(formErrorMessages(error, credentials)).toEqual({
+      fields: {username: {text: 'This value is too short.'}},
+    });
+  });
+
+  test('a 422 with no violation at a field of the form gives the generic text', () => {
+    const error = apiError('POST', '/api/auth/register', 422, {
+      violations: [{propertyPath: 'email', title: 'This value is not valid.'}],
+    });
+
+    expect(formErrorMessages(error, credentials)).toEqual({
+      message: {key: 'error.generic'},
+      fields: {},
+    });
+  });
+
+  test('a message passes through', () => {
+    const error = apiError('POST', '/api/auth/login', 401);
+
+    expect(formErrorMessages(error, credentials)).toEqual({
+      message: {key: 'error.invalidCredentials'},
+      fields: {},
+    });
+  });
 });

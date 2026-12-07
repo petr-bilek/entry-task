@@ -1,0 +1,80 @@
+import type {InputHTMLAttributes, ReactNode} from 'react';
+import styled from 'styled-components';
+import {colors, fontSizes, radii} from '../theme/tokens';
+
+const Field = styled.div`
+  margin-bottom: 16px;
+`;
+
+const Label = styled.label`
+  display: block;
+  margin-bottom: 4px;
+  font-size: ${fontSizes.text.xsmall};
+`;
+
+const Required = styled.i.attrs({'aria-hidden': true})`
+  color: ${colors.text.danger};
+  font-style: normal;
+`;
+
+const Box = styled.div<{$invalid: boolean}>`
+  display: flex;
+  align-items: center;
+  border: 1px solid ${({$invalid}) => ($invalid ? colors.border.danger : colors.border.gray)};
+  border-radius: ${radii.field};
+  background: ${colors.fill.white};
+
+  &:focus-within {
+    border-color: ${({$invalid}) => ($invalid ? colors.border.danger : colors.border.brand)};
+  }
+`;
+
+const Input = styled.input`
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: ${colors.text.primary};
+  font: inherit;
+  font-size: ${fontSizes.text.small};
+`;
+
+const Hint = styled.div`
+  margin-top: 4px;
+  color: ${colors.text.danger};
+  font-size: ${fontSizes.text.xsmall};
+`;
+
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
+  id: string;
+  label: string;
+  error?: string;
+  // Placed after the input inside its border (the eye of PasswordField).
+  children?: ReactNode;
+};
+
+export function TextField({id, label, error, required, children, ...input}: Props) {
+  const hintId = `${id}-hint`;
+
+  return (
+    <Field>
+      <Label htmlFor={id}>
+        {required && <Required>* </Required>}
+        {label}
+      </Label>
+      <Box $invalid={!!error}>
+        <Input
+          id={id}
+          aria-required={required}
+          aria-invalid={!!error}
+          aria-describedby={error ? hintId : undefined}
+          {...input}
+        />
+        {children}
+      </Box>
+      {error && <Hint id={hintId}>{error}</Hint>}
+    </Field>
+  );
+}
