@@ -32,8 +32,6 @@ const GlobalStyle = createGlobalStyle`
      font-size: 100%;
      font: inherit;
      vertical-align: baseline;
-     background-color: ${colors.fill.gray};
-     color: ${colors.text.primary};
    }
    html, body, #root{
     height: 100%;
@@ -70,6 +68,8 @@ const GlobalStyle = createGlobalStyle`
      font-family: ${fontFamily};
      font-size: 16px;
      height: 100%;
+     background-color: ${colors.fill.gray};
+     color: ${colors.text.primary};
    }
  `;
 

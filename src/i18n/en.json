@@ -1,5 +1,10 @@
 {
   "app.title": "Zentask",
   "app.description": "Zentask — full-stack entry task.",
-  "welcome.message": "Welcome to Zentask"
+  "welcome.message": "Welcome to Zentask",
+  "error.generic": "Something went wrong. Please try again.",
+  "error.invalidCredentials": "Invalid username or password.",
+  "error.tooManyAttempts": "Too many attempts, try again in a minute.",
+  "error.usernameTaken": "This username is already taken.",
+  "error.sessionUserMismatch": "You are signed in as another user in another tab. Nothing was saved."
 }

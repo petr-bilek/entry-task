@@ -1,6 +1,6 @@
 .PHONY: up down clean e2e-backend e2e cs openapi test test-phpunit test-phpstan test-cs test-openapi test-frontend check
 
-# Per-checkout ports (.env.example); make e2e passes BACKEND_E2E_PORT to Playwright.
+# Per-checkout ports (.env.example); make e2e passes FRONTEND_E2E_PORT and BACKEND_E2E_PORT to Playwright.
 -include .env
 
 up:
@@ -35,7 +35,7 @@ e2e:
 	@test -d node_modules || npm ci --ignore-scripts
 	@cd tests/e2e && { test node_modules/.package-lock.json -nt package-lock.json || npm ci --ignore-scripts; } \
 		&& npm exec --no -- playwright install chromium \
-		&& BACKEND_E2E_PORT=$(BACKEND_E2E_PORT) npm exec --no -- playwright test --project=desktop --project=mobile $(F) $(if $(G),--grep '$(G)') $(if $(R),--repeat-each=$(R))
+		&& FRONTEND_E2E_PORT=$(FRONTEND_E2E_PORT) BACKEND_E2E_PORT=$(BACKEND_E2E_PORT) npm exec --no -- playwright test --project=desktop --project=mobile $(F) $(if $(G),--grep '$(G)') $(if $(R),--repeat-each=$(R))
 
 cs: up
 	docker compose exec -T backend vendor/bin/php-cs-fixer fix

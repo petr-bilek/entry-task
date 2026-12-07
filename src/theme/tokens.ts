@@ -17,6 +17,7 @@ export const colors = {
     grayHover: '#E6E8EF',
     grayLightest: '#F1F2F6',
     white: '#FFFFFF',
+    avatar: 'linear-gradient(135deg, #C99A6B, #7A5233)',
   },
   border: {
     brand: '#0F62FE',
@@ -28,9 +29,11 @@ export const colors = {
 export const fontFamily =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
+export const monoFontFamily = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+
 export const fontSizes = {
   heading: {1: '28px', 2: '24px', 3: '20px'},
-  text: {base: '16px', small: '14px'},
+  text: {base: '16px', small: '14px', xsmall: '12px', xxsmall: '11px'},
 } as const;
 
 export const fontWeights = {
@@ -40,4 +43,13 @@ export const fontWeights = {
 
 export const radii = {
   button: '100px',
+  field: '4px',
+  control: '6px',
+  menu: '8px',
+  card: '16px',
+} as const;
+
+export const shadows = {
+  card: '0 1px 2px rgba(0, 17, 65, 0.05)',
+  menu: '0 4px 16px rgba(0, 17, 65, 0.18)',
 } as const;
