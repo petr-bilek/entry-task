@@ -52,7 +52,7 @@ nelmio_api_doc:
                         application/problem+json:
                             schema: { $ref: '#/components/schemas/Problem' }
                 SessionUserMismatch:
-                    description: X-User-Id names another user than the session; nothing is read or written.
+                    description: X-User-Id is not the UUID of the session user; nothing is read or written.
                     content:
                         application/problem+json:
                             schema:
@@ -81,4 +81,4 @@ nelmio_api_doc:
     areas:
         default:
             # The documentation routes themselves are not part of the API.
-            path_patterns: ['^/api(?!/doc)']
+            path_patterns: ['^/api(?!/doc(\.json)?$)']

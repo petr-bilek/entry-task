@@ -13,7 +13,9 @@ cs: up
 	docker compose exec -T backend vendor/bin/php-cs-fixer fix
 
 openapi: up
-	docker compose exec -T backend php bin/console nelmio:apidoc:dump --format=yaml > backend/openapi.yaml
+	docker compose exec -T backend php bin/console nelmio:apidoc:dump --format=yaml > backend/openapi.yaml.tmp \
+		&& mv backend/openapi.yaml.tmp backend/openapi.yaml \
+		|| { rm -f backend/openapi.yaml.tmp; exit 1; }
 
 test: test-phpunit test-phpstan test-cs test-openapi test-frontend
 

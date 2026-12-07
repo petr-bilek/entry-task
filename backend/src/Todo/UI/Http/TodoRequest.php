@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Todo\UI\Http;
 
+use OpenApi\Attributes as OA;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -16,11 +17,13 @@ final readonly class TodoRequest
     // The same rule in OpenAPI: Symfony cannot convert \z on its own.
     private const string NO_NUL_SCHEMA = '^[^\x00]*$';
 
+    #[OA\Property(description: 'Leading and trailing whitespace is trimmed before validation.')]
     #[Assert\NotBlank]
     #[Assert\Length(max: 255)]
     #[Assert\Regex(self::NO_NUL, htmlPattern: self::NO_NUL_SCHEMA)]
     public string $title;
 
+    #[OA\Property(description: 'Leading and trailing whitespace is trimmed before validation; null or missing means empty.')]
     #[Assert\Length(max: 10000)]
     #[Assert\Regex(self::NO_NUL, htmlPattern: self::NO_NUL_SCHEMA)]
     public string $description;

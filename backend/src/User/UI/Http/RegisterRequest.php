@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\User\UI\Http;
 
 use App\User\Domain\User;
+use OpenApi\Attributes as OA;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class RegisterRequest
 {
+    #[OA\Property(description: 'Leading and trailing whitespace is trimmed before validation.')]
     #[Assert\Length(min: 3, max: 50)]
     // htmlPattern is the pattern in OpenAPI: Symfony cannot convert \z on its own.
     #[Assert\Regex(
@@ -19,6 +21,7 @@ final readonly class RegisterRequest
     public string $username;
 
     // The password hasher limits bytes, not characters.
+    #[OA\Property(description: 'At most 4096 bytes in UTF-8, not characters; kept as typed, not trimmed.')]
     #[Assert\Length(min: 8)]
     #[Assert\Length(max: 4096, countUnit: Assert\Length::COUNT_BYTES)]
     public string $password;

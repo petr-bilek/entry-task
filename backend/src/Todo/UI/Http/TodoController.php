@@ -34,7 +34,7 @@ use Symfony\Component\Uid\Uuid;
 #[Route('/api/todos', name: 'api_todos_')]
 #[OA\Parameter(
     name: 'X-User-Id',
-    description: 'The id of the user the client expects; another session user gets 409. Without the header nothing is checked.',
+    description: 'The id of the user the client expects; anything else than the UUID of the session user gets 409. Without the header nothing is checked.',
     in: 'header',
     required: false,
     schema: new OA\Schema(type: 'string', format: 'uuid'),
@@ -63,7 +63,7 @@ final readonly class TodoController
     #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
     #[OA\Response(
         response: 409,
-        description: 'The user has run out of keys, or X-User-Id names another user than the session (type urn:zentask:problem:session-user-mismatch).',
+        description: 'The user has run out of keys, or X-User-Id is not the UUID of the session user (type urn:zentask:problem:session-user-mismatch).',
         content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: '#/components/schemas/Problem')),
     )]
     #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
