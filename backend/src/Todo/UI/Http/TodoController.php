@@ -107,6 +107,7 @@ final readonly class TodoController
     #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
     #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
     #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
+    #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
     #[Route(self::KEY, name: 'delete', methods: ['DELETE'])]
     public function delete(UserId $userId, string $key): Response
     {
@@ -119,6 +120,7 @@ final readonly class TodoController
     #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
     #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
     #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
+    #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
     #[Route(self::KEY.'/complete', name: 'complete', methods: ['POST'])]
     public function complete(UserId $userId, string $key): JsonResponse
     {
@@ -129,6 +131,7 @@ final readonly class TodoController
     #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
     #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
     #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
+    #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
     #[Route(self::KEY.'/incomplete', name: 'incomplete', methods: ['POST'])]
     public function incomplete(UserId $userId, string $key): JsonResponse
     {

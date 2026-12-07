@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Shared;
 
 use App\Tests\ApiTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Origin and body format checks, and errors as Problem across /api.
@@ -88,6 +89,32 @@ final class ApiGuardTest extends ApiTestCase
 
         $this->sendJson('POST', '/api/auth/register', $body, ['CONTENT_TYPE' => 'application/json; charset=utf-8']);
         self::assertResponseStatusCodeSame(201);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function writesWithoutBody(): iterable
+    {
+        yield 'delete' => ['DELETE', '/api/todos/ZEN00001'];
+        yield 'complete' => ['POST', '/api/todos/ZEN00001/complete'];
+        yield 'incomplete' => ['POST', '/api/todos/ZEN00001/incomplete'];
+        yield 'logout' => ['POST', '/api/auth/logout'];
+    }
+
+    #[DataProvider('writesWithoutBody')]
+    public function testBodyOnWriteWithoutBodyMustBeJsonAndChangesNothing(string $method, string $uri): void
+    {
+        $this->register('Anette');
+        $this->createTodo('Original');
+
+        $this->sendJson($method, $uri, 'done', ['CONTENT_TYPE' => 'text/plain']);
+
+        $this->assertProblem(415);
+        $this->client->request('GET', '/api/me');
+        self::assertResponseStatusCodeSame(200);
+        $this->client->request('GET', '/api/todos');
+        self::assertSame([['key' => 'ZEN00001', 'title' => 'Original', 'description' => '', 'done' => false]], $this->body());
     }
 
     public function testUnknownPathIsProblemWhateverTheAcceptHeader(): void

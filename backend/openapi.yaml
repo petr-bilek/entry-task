@@ -179,6 +179,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/SessionUserMismatch'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '401':
           $ref: '#/components/responses/Unauthorized'
   '/api/todos/{key}/complete':
@@ -213,6 +215,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/SessionUserMismatch'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '401':
           $ref: '#/components/responses/Unauthorized'
   '/api/todos/{key}/incomplete':
@@ -247,6 +251,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/SessionUserMismatch'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/auth/login:
@@ -303,6 +309,8 @@ paths:
           description: 'Logged out, also without a session.'
         '403':
           $ref: '#/components/responses/ForeignOrigin'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
   /api/me:
     get:
       operationId: get_api_me

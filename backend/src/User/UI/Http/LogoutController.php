@@ -17,6 +17,7 @@ final class LogoutController
 {
     #[OA\Response(response: 204, description: 'Logged out, also without a session.')]
     #[OA\Response(response: 403, ref: '#/components/responses/ForeignOrigin')]
+    #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
     #[Route('/api/auth/logout', name: 'api_auth_logout', methods: ['POST'])]
     public function __invoke(): never
     {
