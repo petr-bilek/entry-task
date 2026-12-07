@@ -9,7 +9,7 @@ use App\Shared\Domain\UserId;
 use App\Todo\Application\TodoDto;
 
 /**
- * Ordered by id, the order of creation (UUID v7). Concurrent creations may order differently than their keys (D26).
+ * Ordered by id, the order of creation (UUID v7). Concurrent creations may order differently than their keys.
  *
  * @implements Query<list<TodoDto>>
  */

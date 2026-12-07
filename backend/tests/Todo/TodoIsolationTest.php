@@ -8,7 +8,7 @@ use App\Tests\ApiTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Users see and change only their own todos; X-User-Id stops a request meant for another user (D29).
+ * Users see and change only their own todos; X-User-Id stops a request meant for another user.
  */
 final class TodoIsolationTest extends ApiTestCase
 {
@@ -83,6 +83,19 @@ final class TodoIsolationTest extends ApiTestCase
         self::assertResponseStatusCodeSame(200);
         $this->client->request('DELETE', '/api/todos/ZEN00002');
         self::assertResponseStatusCodeSame(204);
+    }
+
+    public function testUserIdIsComparedAsUuid(): void
+    {
+        $this->register('Anette');
+        $userId = $this->currentUserId();
+        $this->createTodo();
+
+        $this->client->request('GET', '/api/todos/ZEN00001', server: ['HTTP_X_USER_ID' => strtoupper($userId)]);
+        self::assertResponseStatusCodeSame(200);
+
+        $this->client->request('GET', '/api/todos/ZEN00001', server: ['HTTP_X_USER_ID' => 'nonsense']);
+        $this->assertSessionUserMismatch();
     }
 
     public function testMeIgnoresUserId(): void

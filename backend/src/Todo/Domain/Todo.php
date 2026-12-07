@@ -10,7 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Write side only: responses carry TodoDto. The owner is a one-way relation, User does not know its todos (D25).
+ * Write side only: responses carry TodoDto. The owner is a one-way relation, User does not know its todos.
  */
 #[ORM\Entity]
 #[ORM\UniqueConstraint(columns: ['user_id', 'key'])]

@@ -14,7 +14,7 @@ security:
             json_login:
                 check_path: api_auth_login
                 failure_handler: App\User\UI\Http\LoginFailureHandler
-            # Symfony defaults: 5 attempts per minute per username and IP (plan-zentask-f1 D3).
+            # Symfony defaults: 5 attempts per minute per username and IP.
             login_throttling: ~
             logout:
                 # A route name, not a path: the route accepts only POST, so GET gets 405.

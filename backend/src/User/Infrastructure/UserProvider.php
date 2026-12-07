@@ -23,7 +23,7 @@ final readonly class UserProvider implements UserProviderInterface
     }
 
     /**
-     * Called by json_login with the username as typed (not trimmed, D12). A username no account can have
+     * Called by json_login with the username as typed (not trimmed). A username no account can have
      * (a space, a null byte) is not looked up and gets the same 401 as an unknown one.
      */
     public function loadUserByIdentifier(string $identifier): User

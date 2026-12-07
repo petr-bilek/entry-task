@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Todo\Domain;
 
 /**
- * Also for another user's key: it must not reveal that the key exists (plan-zentask D14).
+ * Also for another user's key: it must not reveal that the key exists.
  */
 final class TodoNotFound extends \DomainException
 {

@@ -46,7 +46,7 @@ final readonly class TodoController
     #[Route('', name: 'create', methods: ['POST'])]
     public function create(UserId $userId, #[MapRequestPayload(acceptFormat: 'json')] TodoRequest $request): JsonResponse
     {
-        // UUID v7 orders the list by creation (D26); the key is made inside the command, so the todo is read by id.
+        // UUID v7 orders the list by creation; the key is made inside the command, so the todo is read by id.
         $id = Uuid::v7()->toRfc4122();
         $this->commandBus->dispatch(new CreateTodo($id, $userId, $request->title, $request->description));
         $todo = $this->queryBus->ask(new GetTodoById($userId, $id));

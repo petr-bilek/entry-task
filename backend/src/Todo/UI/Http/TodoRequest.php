@@ -21,7 +21,7 @@ final readonly class TodoRequest
     public function __construct(string $title, ?string $description = null)
     {
         // Trimmed here because the validator runs right after deserialization; a missing or null description is empty.
-        $this->title = trim($title);
-        $this->description = trim($description ?? '');
+        $this->title = mb_trim($title);
+        $this->description = mb_trim($description ?? '');
     }
 }

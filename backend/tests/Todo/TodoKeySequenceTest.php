@@ -75,11 +75,16 @@ final class TodoKeySequenceTest extends ApiTestCase
     public function testInvalidConfigurationFailsCreationAndSavesNothing(): void
     {
         // The client reboots the kernel before the request, so the new container reads the env again.
+        $original = $_ENV['TODO_KEY_PREFIX'] ?? null;
         $_ENV['TODO_KEY_PREFIX'] = 'zen';
         try {
             $this->createTodo();
         } finally {
-            unset($_ENV['TODO_KEY_PREFIX']);
+            if (null === $original) {
+                unset($_ENV['TODO_KEY_PREFIX']);
+            } else {
+                $_ENV['TODO_KEY_PREFIX'] = $original;
+            }
         }
 
         $this->assertProblem(500);

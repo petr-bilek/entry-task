@@ -42,6 +42,8 @@ final class TodoTest extends ApiTestCase
     public static function fields(): iterable
     {
         yield 'blank title' => ['   ', '', ['title']];
+        yield 'title of a no-break space' => ["\u{00A0}", '', ['title']];
+        yield 'title of an ideographic space' => ["\u{3000}", '', ['title']];
         yield '255-character title' => [str_repeat('a', 255), '', []];
         yield '256-character title' => [str_repeat('a', 256), '', ['title']];
         yield '10 000-character description' => ['A', str_repeat('a', 10000), []];
@@ -129,6 +131,26 @@ final class TodoTest extends ApiTestCase
 
         $this->sendJson('PUT', '/api/todos/ZEN00001', ['title' => '']);
         self::assertSame(['title'], $this->violationPaths());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function writesWithoutBody(): iterable
+    {
+        yield 'delete' => ['DELETE', '/api/todos/ZEN09999'];
+        yield 'complete' => ['POST', '/api/todos/ZEN09999/complete'];
+        yield 'incomplete' => ['POST', '/api/todos/ZEN09999/incomplete'];
+    }
+
+    #[DataProvider('writesWithoutBody')]
+    public function testWriteToMissingKeyIsNotFound(string $method, string $uri): void
+    {
+        $this->createTodo();
+
+        $this->client->request($method, $uri);
+
+        $this->assertProblem(404);
     }
 
     public function testDeletesTodo(): void

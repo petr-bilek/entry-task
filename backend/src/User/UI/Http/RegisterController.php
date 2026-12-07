@@ -33,7 +33,7 @@ final readonly class RegisterController
         $userId = UserId::generate();
         $this->commandBus->dispatch(new RegisterUser($userId, $request->username, $request->password));
 
-        // The entity is loaded only for Security, the response goes through the query (D5).
+        // The entity is loaded only for Security, the response goes through the query.
         $this->security->login($this->users->get($userId), 'json_login', 'main');
 
         return new JsonResponse($this->queryBus->ask(new GetCurrentUser($userId)), 201);

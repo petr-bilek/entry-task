@@ -7,7 +7,8 @@ namespace App\Shared\Domain;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Identifies a user across module boundaries; other modules never see the User entity.
+ * Identifies a user across module boundaries: commands, queries, DTOs and controllers carry only UserId.
+ * Inside writes, the Todo entity has a one-way relation to the User entity.
  */
 final readonly class UserId
 {

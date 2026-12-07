@@ -6,7 +6,7 @@ framework:
     # Any other Host gets 400.
     trusted_hosts: ['^localhost$', '^127\.0\.0\.1$']
 
-    # Session cookie until the browser closes, dropped after about 24 h without a request (plan-zentask D24).
+    # Session cookie until the browser closes, dropped after about 24 h without a request.
     # The name comes from Compose: one cookie per checkout and environment, browsers do not separate cookies by port.
     session:
         name: '%env(SESSION_NAME)%'

@@ -47,12 +47,9 @@ abstract class ApiTestCase extends WebTestCase
         return $this->sendJson('POST', '/api/auth/login', ['username' => $username, 'password' => $password]);
     }
 
-    /**
-     * @param array<string, string> $server
-     */
-    protected function createTodo(string $title = 'Task', ?string $description = null, array $server = []): Response
+    protected function createTodo(string $title = 'Task', ?string $description = null): Response
     {
-        return $this->sendJson('POST', '/api/todos', ['title' => $title, 'description' => $description], $server);
+        return $this->sendJson('POST', '/api/todos', ['title' => $title, 'description' => $description]);
     }
 
     /**
