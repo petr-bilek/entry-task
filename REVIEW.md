@@ -1,8 +1,8 @@
 # Review instructions
 
-Zentask is a todo app: React 19, Vite and TypeScript frontend; the backend (REST API with cookie-based auth, started
-with `docker compose up`) does not exist yet. It runs locally only and holds no production data. General context is in
-`AGENTS.md`; this file holds review rules only.
+Zentask is a todo app: React 19, Vite and TypeScript frontend; Symfony and PostgreSQL backend in `backend/` (REST API
+with cookie-based auth, started with `docker compose up`). It runs locally only and holds no production data. General
+context is in `AGENTS.md`; this file holds review rules only.
 
 ## General rules
 
@@ -18,7 +18,8 @@ with `docker compose up`) does not exist yet. It runs locally only and holds no 
   you have read, not a comment.
 - A test counts only if it fails without the change. Flag tests that pass without the fix, assert only on mocks, are
   skipped without a reason or depend on order.
-- Do not flag what `make check` catches (eslint, prettier, typecheck, Jest), generated files, or style beyond 3 nits.
+- Do not flag what `make check` catches (eslint, prettier, typecheck, Jest, PHPUnit, PHPStan, PHP CS Fixer, the OpenAPI
+  check), generated files, or style beyond 3 nits.
 - At the end of the summary, for each touched layer from "Tests by layer": tests present, missing, or not expected.
 
 ## What is serious (Important)
@@ -32,13 +33,15 @@ with `docker compose up`) does not exist yet. It runs locally only and holds no 
 ## Do not flag
 
 - `prototype/**`: the clickable prototype, reference UI, not code under review.
-- `package-lock.json` contents; do flag a changed registry, a missing integrity hash or a new package.
+- `package-lock.json` and `backend/composer.lock` contents; do flag a changed registry, a new package or a missing
+  integrity hash in `package-lock.json`.
 
 ## Always check
 
 - Colours and fonts come from `src/theme/tokens.ts`, texts from i18n (`src/i18n/en.json`), not hard-coded in a
   component.
-- A new dependency is in both `package.json` and `package-lock.json`.
+- A new dependency is in both `package.json` and `package-lock.json`, or in both `backend/composer.json` and
+  `backend/composer.lock`.
 - A change to how the app starts (commands, ports, environment variables) is described in `README.md`.
 
 ## Tests by layer
