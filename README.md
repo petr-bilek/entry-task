@@ -94,7 +94,8 @@ The frontend checks alone are `npm test`, `npm run lint`, `npm run format:check`
   locked (`SELECT … FOR UPDATE`) in the transaction that creates each todo, so keys are sequential per user and a
   deleted todo's key is never handed out again.
 - **No Chakra UI:** an HTML comment in `prototype/index.html` asks for Chakra UI. I followed this README ("wire them
-  into any styling solution you like") and wired `src/theme/tokens.ts` into styled-components without a UI framework.
+  into any styling solution you like"): the styled-components of each component import `src/theme/tokens.ts` directly,
+  without a UI framework.
 - **Working with AI:** I built this with Claude Code. `CLAUDE.md` loads `AGENTS.md` and this README, `REVIEW.md` holds
   the review rules for agents, and each checkout can run its own stack (see Configuration), so several agents work side
   by side. The `*.stories.md` files in `tests/e2e/` describe each page's behaviour for that workflow and the tests carry
