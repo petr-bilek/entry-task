@@ -8,9 +8,10 @@ export async function addTodos(page: Page, todos: NewTodo[]) {
   const headers = await userHeaders(page.request);
   for (const {title, description, done} of todos) {
     const created = await page.request.post('/api/todos', {headers, data: {title, description}});
-    expect(created.ok()).toBe(true);
+    expect(created.ok(), `the todo "${title}" could not be created through the API`).toBe(true);
     if (!done) continue;
     const {key} = (await created.json()) as {key: string};
-    expect((await page.request.post(`/api/todos/${key}/complete`, {headers})).ok()).toBe(true);
+    const completed = await page.request.post(`/api/todos/${key}/complete`, {headers});
+    expect(completed.ok(), `the todo ${key} could not be completed through the API`).toBe(true);
   }
 }

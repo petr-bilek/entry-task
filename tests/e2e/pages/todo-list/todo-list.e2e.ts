@@ -1,9 +1,17 @@
 import {expect, type Locator, type Page, type Route, test} from '@playwright/test';
-import {GENERIC, gate, logIn, registerUser, userHeaders, userMenu} from '../auth.page';
+import {
+  alert,
+  EXPIRED,
+  GENERIC,
+  gate,
+  loading,
+  logIn,
+  PROBLEM,
+  registerUser,
+  userHeaders,
+  userMenu,
+} from '../auth.page';
 import {addTodos, type NewTodo} from '../todo.page';
-
-const EXPIRED = 'Your session has expired. Please log in again.';
-const PROBLEM = {contentType: 'application/problem+json', body: '{}'};
 
 // A user registered and logged in in the page, with todos, on the list.
 async function openList(page: Page, todos: NewTodo[]) {
@@ -39,8 +47,6 @@ const more = (page: Page, title: string) =>
 const menuItems = (page: Page, title: string) =>
   item(page, title).getByRole('button').filter({hasText: /./});
 
-const alert = (page: Page) => page.getByRole('alert');
-const loading = (page: Page) => page.getByRole('status', {name: 'Loading…'});
 const addTask = (page: Page) => page.getByRole('link', {name: 'Add task'});
 
 // Takes over the loading of the list ("GET /api/todos"); creating a todo ("POST /api/todos") is left alone.
@@ -463,7 +469,7 @@ test(
     const deleted = await page.request.delete('/api/todos/ZEN00001', {
       headers: await userHeaders(page.request),
     });
-    expect(deleted.ok()).toBe(true);
+    expect(deleted.ok(), 'the todo could not be deleted through the API').toBe(true);
 
     await more(page, 'Buy milk').click();
     await page.getByRole('button', {name: 'Delete', exact: true}).click();

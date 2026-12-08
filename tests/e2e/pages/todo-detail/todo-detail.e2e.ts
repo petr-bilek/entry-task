@@ -1,10 +1,19 @@
-import {expect, type Locator, type Page, type Route, test} from '@playwright/test';
-import {GENERIC, gate, logIn, registerUser, userHeaders, userMenu} from '../auth.page';
+import {expect, type Locator, type Page, type Request, type Route, test} from '@playwright/test';
+import {
+  alert,
+  EXPIRED,
+  GENERIC,
+  gate,
+  loading,
+  logIn,
+  PROBLEM,
+  registerUser,
+  userHeaders,
+  userMenu,
+} from '../auth.page';
 import {addTodos, type NewTodo} from '../todo.page';
 
-const EXPIRED = 'Your session has expired. Please log in again.';
 const MISMATCH = 'You are signed in as another user in another tab. Nothing was saved.';
-const PROBLEM = {contentType: 'application/problem+json', body: '{}'};
 
 // A user registered and logged in in the page, with todos, on the detail of the first one (ZEN00001).
 async function openDetail(page: Page, todos: NewTodo[]) {
@@ -24,9 +33,7 @@ const complete = (page: Page) => page.getByRole('button', {name: 'Mark as comple
 const incomplete = (page: Page) =>
   page.getByRole('button', {name: 'Mark as incomplete', exact: true});
 const remove = (page: Page) => page.getByRole('button', {name: 'Delete', exact: true});
-const alert = (page: Page) => page.getByRole('alert');
 const tryAgain = (page: Page) => page.getByRole('button', {name: 'Try again', exact: true});
-const loading = (page: Page) => page.getByRole('status', {name: 'Loading…'});
 
 // The link to a todo in the list, in a section of the list. By tag: a <section> without an accessible name has no role.
 const listed = (page: Page, section: 'To-do' | 'Completed', name: string) =>
@@ -139,11 +146,18 @@ test('"Delete" deletes the todo and leads to the list', {tag: ['@DET-04']}, asyn
         seen.deletedOnList = true;
     }).observe(document, {childList: true, subtree: true, characterData: true});
   });
+  // Every load of the todo, asked or answered: after the delete none may leave the page.
+  const asked: string[] = [];
   const loaded: number[] = [];
-  page.on('response', (response) => {
-    if (response.request().method() === 'GET' && response.url().endsWith('/api/todos/ZEN00001'))
-      loaded.push(response.status());
+  const isLoad = (request: Request) =>
+    request.method() === 'GET' && request.url().endsWith('/api/todos/ZEN00001');
+  page.on('request', (request) => {
+    if (isLoad(request)) asked.push(request.url());
   });
+  page.on('response', (response) => {
+    if (isLoad(response.request())) loaded.push(response.status());
+  });
+  const seen = () => page.evaluate(() => (window as unknown as {seen: object}).seen);
   await page.goto('/');
   await page.getByRole('link', {name: 'Buy milk', exact: true}).click();
   await expect(title(page, 'Buy milk')).toBeVisible();
@@ -158,22 +172,23 @@ test('"Delete" deletes the todo and leads to the list', {tag: ['@DET-04']}, asyn
   await expect(listed(page, 'To-do', 'Call Anna')).toBeVisible();
   await expect(page.getByRole('link', {name: 'Buy milk', exact: true})).toHaveCount(0);
   // The deleted detail is not loaded again (that would answer 404) and "Task not found" was never on the page.
+  expect(asked).toHaveLength(1);
   expect(loaded).toEqual([200]);
-  expect(await page.evaluate(() => (window as unknown as {seen: object}).seen)).toEqual({
-    notFound: false,
-    deletedOnList: false,
-    watchList: true,
-  });
+  expect(await seen()).toEqual({notFound: false, deletedOnList: false, watchList: true});
 
   await page.goBack();
 
   await expect(page.getByText('Task not found')).toHaveCount(0);
   await expect(listed(page, 'To-do', 'Call Anna')).toBeVisible();
+  // The observer lives in the document: going back keeps the page or starts a new one with a fresh `seen`.
+  expect(await seen()).toMatchObject({notFound: false});
 
   await page.goto('/');
 
   await expect(listed(page, 'To-do', 'Call Anna')).toBeVisible();
   await expect(page.getByRole('link', {name: 'Buy milk', exact: true})).toHaveCount(0);
+  expect(asked).toHaveLength(1);
+  expect(loaded).toEqual([200]);
 });
 
 test('the back button leads to the list', {tag: ['@DET-05']}, async ({page}) => {
@@ -276,9 +291,11 @@ test('the detail shows "Loading…" until it arrives', {tag: ['@DET-09']}, async
 
   await page.goto('/todos/ZEN00001');
 
-  await expect(loading(page)).toBeVisible();
-  await expect(page.getByRole('main').getByRole('heading')).toHaveCount(0);
+  // The tab title comes from the detail itself: it is mounted while the answer is held back.
   await expect(page).toHaveTitle('ZEN00001 - Zentask');
+  const main = page.getByRole('main');
+  await expect(loading(main)).toBeVisible();
+  await expect(main.getByRole('heading')).toHaveCount(0);
 
   answer.open();
 
@@ -337,7 +354,7 @@ test('the actions are blocked while one runs', {tag: ['@DET-12']}, async ({page}
   await openDetail(page, [{title: 'Buy milk'}]);
   const completed = gate();
   const reloaded = gate();
-  const reloadAsked = gate();
+  let reloadAskedYet = false;
   let holdReload = false;
   await page.route('**/api/todos/ZEN00001/complete', async (route) => {
     await completed.opened;
@@ -345,7 +362,7 @@ test('the actions are blocked while one runs', {tag: ['@DET-12']}, async ({page}
   });
   await routeTodo(page, async (route) => {
     if (holdReload) {
-      reloadAsked.open();
+      reloadAskedYet = true;
       await reloaded.opened;
     }
     await route.continue();
@@ -358,7 +375,9 @@ test('the actions are blocked while one runs', {tag: ['@DET-12']}, async ({page}
 
   holdReload = true;
   completed.open();
-  await reloadAsked.opened;
+  await expect
+    .poll(() => reloadAskedYet, {message: 'the todo is not reloaded after completing it'})
+    .toBe(true);
 
   await expect(complete(page)).toBeDisabled();
   await expect(remove(page)).toBeDisabled();
@@ -377,7 +396,7 @@ test(
     const deleted = await page.request.delete('/api/todos/ZEN00001', {
       headers: await userHeaders(page.request),
     });
-    expect(deleted.ok()).toBe(true);
+    expect(deleted.ok(), 'the todo could not be deleted through the API').toBe(true);
 
     await complete(page).click();
 
@@ -572,6 +591,8 @@ test('a running delete blocks the actions and is sent once', {tag: ['@DET-23']},
 
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('heading', {name: `Hello ${username}!`})).toBeVisible();
+  // The list has arrived (empty now), so the missing todo is not just a list still loading.
+  await expect(page.getByText('You are amazing!', {exact: true})).toBeVisible();
   await expect(page.getByRole('link', {name: 'Buy milk', exact: true})).toHaveCount(0);
   expect(deletes).toBe(1);
 });

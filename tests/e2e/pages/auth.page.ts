@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import type {APIRequestContext, Page} from '@playwright/test';
+import type {APIRequestContext, Locator, Page} from '@playwright/test';
 
 export const PASSWORD = 'secret-pass-123';
 
@@ -29,6 +29,13 @@ export const authForm = (page: Page) => ({
 export const topBar = (page: Page) => page.getByRole('banner');
 
 export const GENERIC = 'Something went wrong. Please try again.';
+export const EXPIRED = 'Your session has expired. Please log in again.';
+// The body of an error answer made up by the test (`route.fulfill`).
+export const PROBLEM = {contentType: 'application/problem+json', body: '{}'};
+
+export const alert = (page: Page) => page.getByRole('alert');
+// The spinner, in the whole page or in a part of it (`main`: the page's own, not the app's start).
+export const loading = (within: Page | Locator) => within.getByRole('status', {name: 'Loading…'});
 
 // A request the test holds back until `open()`: the answer of the server is only delayed. Answers made up by the test
 // are errors only (500, 401 by `route.fulfill`), never a success.
@@ -54,7 +61,9 @@ export const userMenu = (page: Page, username: string) =>
 
 // The header the app sends with every todo request: the id of the user logged in through `request` (`GET /api/me`).
 export async function userHeaders(request: APIRequestContext) {
-  const me = (await (await request.get('/api/me')).json()) as {id: string};
+  const response = await request.get('/api/me');
+  if (!response.ok()) throw new Error(`The logged-in user could not be read: ${response.status()}`);
+  const me = (await response.json()) as {id: string};
 
   return {'X-User-Id': me.id};
 }
