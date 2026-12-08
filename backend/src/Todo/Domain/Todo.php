@@ -87,12 +87,18 @@ class Todo
         if ('' === mb_trim($title)) {
             throw new InvalidTodo('The title must not be blank.');
         }
-        if (mb_strlen($title) > self::TITLE_MAX_LENGTH || mb_strlen($description) > self::DESCRIPTION_MAX_LENGTH) {
-            throw new InvalidTodo(\sprintf('The title may have at most %d characters and the description %d.', self::TITLE_MAX_LENGTH, self::DESCRIPTION_MAX_LENGTH));
+        if (mb_strlen($title) > self::TITLE_MAX_LENGTH) {
+            throw new InvalidTodo(\sprintf('The title may have at most %d characters.', self::TITLE_MAX_LENGTH));
+        }
+        if (mb_strlen($description) > self::DESCRIPTION_MAX_LENGTH) {
+            throw new InvalidTodo(\sprintf('The description may have at most %d characters.', self::DESCRIPTION_MAX_LENGTH));
         }
         // PostgreSQL text cannot hold NUL: the driver would cut the value there and save the rest.
-        if (str_contains($title.$description, "\0")) {
-            throw new InvalidTodo('The title and the description must not contain a NUL character.');
+        if (str_contains($title, "\0")) {
+            throw new InvalidTodo('The title must not contain a NUL character.');
+        }
+        if (str_contains($description, "\0")) {
+            throw new InvalidTodo('The description must not contain a NUL character.');
         }
     }
 }

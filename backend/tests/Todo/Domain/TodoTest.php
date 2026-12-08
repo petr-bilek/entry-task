@@ -25,32 +25,34 @@ final class TodoTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, string}>
+     * @return iterable<string, array{string, string, string}> title, description, the field the message names
      */
     public static function invalid(): iterable
     {
-        yield 'empty title' => ['', ''];
-        yield 'blank title' => [" \t ", ''];
-        yield 'long title' => [str_repeat('a', Todo::TITLE_MAX_LENGTH + 1), ''];
-        yield 'long description' => ['A', str_repeat('a', Todo::DESCRIPTION_MAX_LENGTH + 1)];
-        yield 'NUL in title' => ["A\0B", ''];
-        yield 'NUL in description' => ['A', "B\0C"];
+        yield 'empty title' => ['', '', 'title'];
+        yield 'blank title' => [" \t ", '', 'title'];
+        yield 'long title' => [str_repeat('a', Todo::TITLE_MAX_LENGTH + 1), '', 'title'];
+        yield 'long description' => ['A', str_repeat('a', Todo::DESCRIPTION_MAX_LENGTH + 1), 'description'];
+        yield 'NUL in title' => ["A\0B", '', 'title'];
+        yield 'NUL in description' => ['A', "B\0C", 'description'];
     }
 
     #[DataProvider('invalid')]
-    public function testRejectsAnInvalidNewTodo(string $title, string $description): void
+    public function testRejectsAnInvalidNewTodo(string $title, string $description, string $field): void
     {
         $this->expectException(InvalidTodo::class);
+        $this->expectExceptionMessageMatches("/^The $field /");
 
         $this->todo($title, $description);
     }
 
     #[DataProvider('invalid')]
-    public function testRejectsAnInvalidUpdate(string $title, string $description): void
+    public function testRejectsAnInvalidUpdate(string $title, string $description, string $field): void
     {
         $todo = $this->todo('Task', '');
 
         $this->expectException(InvalidTodo::class);
+        $this->expectExceptionMessageMatches("/^The $field /");
 
         $todo->update($title, $description);
     }
