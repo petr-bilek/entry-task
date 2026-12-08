@@ -1,3 +1,105 @@
+# Zentask
+
+My solution of the Omnetic entry task: a Symfony 7.4 REST API with PostgreSQL in `backend/` and the React frontend in
+`src/`. The assignment follows below these sections, unchanged.
+
+## Quick start
+
+Needs Docker Engine 25+ with Compose v2 and Node.js 20+ (React Router 7 requires it).
+
+```sh
+docker compose up -d --wait   # backend on http://localhost:8080 and PostgreSQL; returns once the backend is healthy
+npm install
+npm start                     # frontend on http://localhost:5173, /api is proxied to the backend
+```
+
+The first start builds the backend image and runs `composer install` and the database migrations; only then does the
+`backend` service report healthy (it answers `GET /api/me` with 401). Start the frontend after that: with a plain
+`docker compose up` in the foreground, wait until `docker compose ps` shows `backend` as `healthy` and run `npm start`
+in a second terminal. Then open http://localhost:5173 and register.
+
+`make dev` does it in one command: `make up`, `npm ci` when the lockfile is newer than the install, then `npm start` in
+the foreground. Ctrl+C stops the frontend, `make down` the stack.
+
+## Configuration
+
+The defaults need no `.env`. The optional root `.env` (copy `.env.example`) is read by Docker Compose, Vite and the
+`Makefile`; for `docker compose` and `npm start`, a variable exported in the shell wins over it.
+
+| Variable               | Default        | What                                                                   |
+| ---------------------- | -------------- | ---------------------------------------------------------------------- |
+| `COMPOSE_PROJECT_NAME` | `zentask-cqrs` | Compose project: containers, database volume and session cookie name   |
+| `BACKEND_PORT`         | `8080`         | backend on `127.0.0.1`; `npm start` proxies `/api` to it               |
+| `FRONTEND_PORT`        | `5173`         | `npm start`; a taken port is an error, Vite does not pick the next one |
+| `BACKEND_E2E_PORT`     | `8280`         | backend for the end-to-end tests                                       |
+| `FRONTEND_E2E_PORT`    | `5373`         | Vite that Playwright starts for the end-to-end tests                   |
+
+- **Port 8080 taken:** put `BACKEND_PORT=8081` into `.env`. Compose publishes the backend there and the Vite proxy
+  follows; Swagger UI moves to the same port.
+- **A second checkout** (a clone or a worktree next to this one): `cp .env.example .env` and set its own
+  `COMPOSE_PROJECT_NAME` and all four ports. The project name in `docker-compose.yml` is fixed, so without that both
+  checkouts would share one stack and one database. A port clash is reported by Docker ("port is already allocated")
+  and by Vite.
+- **Todo keys** (`ZEN00001`): the prefix is `TODO_KEY_PREFIX` (default `ZEN`, 1 to 10 letters A-Z) and the digit count
+  `TODO_KEY_DIGITS` (default `5`, 1 to 9). The defaults are in `backend/config/services.yaml`; override them in
+  `backend/.env.local`, which is not versioned.
+
+## API and OpenAPI
+
+The OpenAPI schema is [`backend/openapi.yaml`](./backend/openapi.yaml), generated from the controllers and request
+DTOs by NelmioApiDocBundle: `make openapi` writes it and `make test` fails when it is out of date. The running backend
+serves it as Swagger UI on http://localhost:8080/api/doc (on the backend port, not through Vite) and as JSON on
+`/api/doc.json`.
+
+- `POST /api/auth/register` (`username`, `password` and `passwordConfirmation`), `POST /api/auth/login`,
+  `POST /api/auth/logout`, `GET /api/me`
+- `GET` and `POST /api/todos`, `GET`, `PUT` and `DELETE /api/todos/{key}`, `POST /api/todos/{key}/complete` and
+  `POST /api/todos/{key}/incomplete`
+
+Auth is a Symfony session cookie (`HttpOnly`, `SameSite=Lax`); nothing is kept in `localStorage`. A write with a
+foreign `Origin` gets 403 and a request body must be JSON (415), which covers CSRF without a token. Todo requests may
+carry `X-User-Id`, the user the frontend has loaded; another user's session answers 409, so a tab never writes as a user
+who logged in in another tab. Every error is `application/problem+json` (RFC 9457).
+
+## Development and tests
+
+PHP and Composer run only in the backend container; the `Makefile` wraps the commands.
+
+| Command            | What                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `make up`          | `docker compose up -d --wait`: starts the stack and waits for a healthy backend                                                                                                            |
+| `make dev`         | `make up`, then `npm start` in the foreground                                                                                                                                              |
+| `make down`        | stops the stack, including the e2e backend                                                                                                                                                 |
+| `make clean`       | stops the stack and deletes its volumes (both databases)                                                                                                                                   |
+| `make test`        | PHPUnit, PHPStan, PHP CS Fixer (check only) and the OpenAPI check in the container, then `npm test`, `npm run lint`, `npm run format:check` and `npm run typecheck`                        |
+| `make check`       | `make test` and `npm run build`                                                                                                                                                            |
+| `make cs`          | PHP CS Fixer fixes the backend code                                                                                                                                                        |
+| `make openapi`     | regenerates `backend/openapi.yaml`                                                                                                                                                         |
+| `make e2e-backend` | recreates the e2e database `zentask_e2e` and starts `backend-e2e` on `BACKEND_E2E_PORT`                                                                                                    |
+| `make e2e`         | Playwright tests in `tests/e2e/` on desktop and mobile against `backend-e2e`, with their own Vite on `FRONTEND_E2E_PORT`; one page `F=pages/login`, one story `G=@LOG-01`, stability `R=3` |
+
+The frontend checks alone are `npm test`, `npm run lint`, `npm run format:check` and `npm run typecheck`.
+
+- While `backend-e2e` runs, `docker compose` commands print "Found orphan containers" because the e2e backend lives in
+  `docker-compose.e2e.yml`. It is a warning only; `make down` stops both backends.
+- On Linux, files that the container creates in the bind-mounted `backend/vendor` and `backend/var` belong to root:
+  `make clean` leaves them there and deleting them needs `sudo`.
+
+## Notes
+
+- **PostgreSQL**, because the key counter needs a row lock and an atomic first insert
+  (`INSERT … ON CONFLICT DO NOTHING`). Each user has a row in `todo_key_counter`, locked (`SELECT … FOR UPDATE`) in
+  the transaction that creates the todo, so keys are sequential per user and a deleted todo's key is never handed out
+  again.
+- **No Chakra UI:** an HTML comment in `prototype/index.html` asks for Chakra UI. I followed this README ("wire them
+  into any styling solution you like") and wired `src/theme/tokens.ts` into styled-components without a UI framework.
+- **Working with AI:** I built this with Claude Code. `CLAUDE.md` loads `AGENTS.md` and this README, `REVIEW.md` holds
+  the review rules for agents, and each checkout can run its own stack (see Configuration), so several agents work side
+  by side. The `*.stories.md` files in `tests/e2e/` describe each page's behaviour for that workflow and the tests carry
+  their story IDs; the check that keeps stories and tests in sync (`check.mjs`) is my own tool outside this repo.
+
+# The assignment
+
 > Quick Overview
 > **The repository**
 > A React scaffold built on Vite with TypeScript. There is no backend
@@ -59,11 +161,6 @@ Build it against your own API, matching the prototype in `prototype/index.html`.
 - For unit testing, [Jest](https://jestjs.io/) is already installed
 - Use our prettier, eslint, and typescript config for static testing
   `npm run lint`, `npm run format:check`, `npm run typecheck`
-- `npm start` proxies `/api` to the backend on `127.0.0.1:$BACKEND_PORT` (from `.env`, default 8080), so the
-  browser calls the API on the frontend's own origin
-- `make dev` starts the backend stack and then `npm start` in the foreground: Ctrl+C stops the frontend, `make down`
-  the stack
-- End-to-end tests (Playwright) live in `tests/e2e/`: `make e2e` starts the e2e backend and runs them
 
 ## Before you submit
 
