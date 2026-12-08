@@ -47,7 +47,13 @@ final readonly class RegisterController
         $this->commandBus->dispatch(new RegisterUser($userId, $request->username, $request->password));
 
         // Logged in like json_login does it: the user comes from the firewall's provider, the response from the query.
-        $this->security->login($this->userProvider->loadUserByIdentifier($request->username), 'json_login', 'main');
+        $user = $this->userProvider->loadUserByIdentifier($request->username);
+        // Only the account this request has just created: should registration and the provider ever read a username
+        // differently, this fails instead of logging in to someone else's account.
+        if ($user->getUserIdentifier() !== $userId->toString()) {
+            throw new \LogicException(\sprintf('The username "%s" did not lead to the user just registered.', $request->username));
+        }
+        $this->security->login($user, 'json_login', 'main');
 
         return new JsonResponse($this->queryBus->ask(new GetCurrentUser($userId)), 201);
     }

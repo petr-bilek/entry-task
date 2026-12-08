@@ -99,6 +99,8 @@ Deliberate shortcuts, each a trade of purity for less code:
 - `RegisterUserHandler` uses Symfony's password hasher interface directly. A port of its own would be an interface with
   a single implementation.
 - Query handlers live in `Infrastructure`, next to the database they read; the queries themselves are in `Application`.
+- After registration the controller loads the new `User` entity through the firewall's user provider, because Symfony
+  logs in an entity, not a DTO. It checks that the provider found the account it has just created.
 
 ## Development and tests
 
