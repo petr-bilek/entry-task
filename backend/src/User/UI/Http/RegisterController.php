@@ -9,7 +9,6 @@ use App\Shared\Domain\UserId;
 use App\User\Application\GetCurrentUser;
 use App\User\Application\RegisterUser;
 use App\User\Application\UserDto;
-use App\User\Domain\UserRepository;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -18,14 +17,19 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Security\Core\User\UserProviderInterface;
 
 #[AsController]
 final readonly class RegisterController
 {
+    /**
+     * @param UserProviderInterface<UserInterface> $userProvider the firewall's, which also loads the user at login
+     */
     public function __construct(
         private MessageBusInterface $commandBus,
         private QueryBus $queryBus,
-        private UserRepository $users,
+        private UserProviderInterface $userProvider,
         private Security $security,
     ) {
     }
@@ -42,8 +46,8 @@ final readonly class RegisterController
         $userId = UserId::generate();
         $this->commandBus->dispatch(new RegisterUser($userId, $request->username, $request->password));
 
-        // The entity is loaded only for Security, the response goes through the query.
-        $this->security->login($this->users->get($userId), 'json_login', 'main');
+        // Logged in like json_login does it: the user comes from the firewall's provider, the response from the query.
+        $this->security->login($this->userProvider->loadUserByIdentifier($request->username), 'json_login', 'main');
 
         return new JsonResponse($this->queryBus->ask(new GetCurrentUser($userId)), 201);
     }
