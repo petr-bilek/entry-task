@@ -69,6 +69,21 @@ final class RegistrationTest extends ApiTestCase
         self::assertSame('Use only letters a–z without accents, digits, dots, underscores and hyphens.', $violations[0]['title']);
     }
 
+    public function testRegistrationRenewsSessionId(): void
+    {
+        // The browser still holds the cookie of an earlier session (session fixation).
+        $previousSessionId = $this->register('Brenda')->headers->getCookies()[0]->getValue();
+
+        $response = $this->register('Anette');
+
+        self::assertSame(201, $response->getStatusCode());
+        $cookies = $response->headers->getCookies();
+        self::assertCount(1, $cookies);
+        self::assertNotSame($previousSessionId, $cookies[0]->getValue());
+        $this->client->request('GET', '/api/me');
+        self::assertSame('Anette', $this->body()['username']);
+    }
+
     public function testTakenUsernameRegardlessOfCase(): void
     {
         $this->register('Anette');
