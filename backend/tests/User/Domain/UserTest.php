@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\User\Domain;
 
+use App\Shared\Domain\UserId;
 use App\User\Domain\User;
 use PHPUnit\Framework\TestCase;
 
@@ -13,6 +14,16 @@ final class UserTest extends TestCase
     {
         self::assertSame('anette.b_1-x', User::canonicalize('AnEtte.B_1-X'));
         self::assertSame(User::canonicalize('ANETTE'), User::canonicalize('anette'));
+    }
+
+    public function testSerializedUserHoldsNoPasswordHash(): void
+    {
+        $hash = '$2y$13$abcdefghijklmnopqrstuuK2v0r1y8bJm3y5y6x7z8a9b0c1d2e3f';
+
+        $serialized = serialize(new User(UserId::generate(), 'anette', $hash));
+
+        self::assertStringNotContainsString($hash, $serialized);
+        self::assertStringContainsString(hash('crc32c', $hash), $serialized);
     }
 
     public function testUsernamePatternRejectsTrailingNewline(): void

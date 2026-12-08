@@ -66,6 +66,20 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->password;
     }
 
+    /**
+     * The session keeps only a CRC32C of the hash: enough for Symfony to log the user out after a password change,
+     * useless for cracking the password from a session file.
+     *
+     * @return array<mixed>
+     */
+    public function __serialize(): array
+    {
+        $data = (array) $this;
+        $data["\0".self::class."\0password"] = hash('crc32c', $this->password);
+
+        return $data;
+    }
+
     #[\Deprecated]
     public function eraseCredentials(): void
     {
