@@ -13,7 +13,7 @@ const confirmation = (page: Page) =>
   page.getByRole('textbox', {name: 'Confirm password', exact: true});
 
 const MANDATORY = 'The field is mandatory';
-const USERNAME_RULE = '3–50 characters: letters, digits, dots, underscores and hyphens.';
+const USERNAME_RULE = '3–50 characters: letters a–z without accents, digits, dots, underscores and hyphens.';
 const PASSWORD_RULE = 'At least 8 characters.';
 const USERNAME_SHORT = 'This value is too short. It should have 3 characters or more.';
 const PASSWORD_SHORT = 'This value is too short. It should have 8 characters or more.';

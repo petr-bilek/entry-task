@@ -60,12 +60,13 @@ final class RegistrationTest extends ApiTestCase
 
     public function testUsernameCharacterRuleHasOwnMessage(): void
     {
-        $this->register('ab c');
+        // Diacritics: the message has to say that only a–z counts as a letter.
+        $this->register('Žluť');
 
         self::assertSame(['username'], $this->violationPaths());
         $violations = $this->body()['violations'];
         \assert(\is_array($violations) && \is_array($violations[0]));
-        self::assertSame('Use only letters, digits, dots, underscores and hyphens.', $violations[0]['title']);
+        self::assertSame('Use only letters a–z without accents, digits, dots, underscores and hyphens.', $violations[0]['title']);
     }
 
     public function testTakenUsernameRegardlessOfCase(): void

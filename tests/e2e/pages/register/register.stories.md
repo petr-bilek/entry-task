@@ -9,7 +9,8 @@ password in both fields" is the same password of at least 8 characters in "Passw
 Inputs: the session cookie (read through `GET /api/me` once on start); the URL path.
 Backend: username and password rules (3–50 characters of `A-Za-z0-9._-`, trimmed; password at least 8 characters;
 taken regardless of case; the confirmation identical to the password as typed, without echoing either) are covered by
-`backend/tests/User/RegistrationTest.php`. The form is the same component as on the Login page: mandatory fields, the
+`backend/tests/User/RegistrationTest.php`; the message for other characters, also with diacritics ("Use only
+letters a–z without accents, digits, dots, underscores and hyphens."), by "testUsernameCharacterRuleHasOwnMessage". The form is the same component as on the Login page: mandatory fields, the
 eye (LOG-05; the own eye of "Confirm password" is REG-16), the disabled button, Enter, a new attempt replacing the old message and a
 server error are the Login page's stories (LOG-02, LOG-03, LOG-05, LOG-12, LOG-13, LOG-17, LOG-21). The rules under the
 fields and "Confirm password" are on the Register page only.
@@ -37,7 +38,7 @@ fields and "Confirm password" are on the Register page only.
 - Given the visitor is on the Register page
 - When they fill in the username "ab" and a valid password in both fields and click "Register"
 - Then "This value is too short. It should have 3 characters or more." is shown at "Username" in place of the rule
-  "3–50 characters: letters, digits, dots, underscores and hyphens."
+  "3–50 characters: letters a–z without accents, digits, dots, underscores and hyphens."
 - And the page stays on "/register"
 
 ## REG-04 · A reloaded Register page stays the Register page
@@ -97,7 +98,7 @@ fields and "Confirm password" are on the Register page only.
 - Who: visitor · Display: both · Status: test
 - Given the visitor is not logged in
 - When they open "/register"
-- Then "3–50 characters: letters, digits, dots, underscores and hyphens." is shown under "Username" and "At least 8
+- Then "3–50 characters: letters a–z without accents, digits, dots, underscores and hyphens." is shown under "Username" and "At least 8
   characters." under "Password", each read as the description of its field
 - And nothing is shown under "Confirm password"
 
@@ -131,7 +132,7 @@ fields and "Confirm password" are on the Register page only.
 - Who: visitor · Display: both · Status: test
 - Given "This value is too short. It should have 3 characters or more." is shown at "Username" on the Register page
 - When the visitor changes the username to a valid one, empties "Confirm password" and clicks "Register"
-- Then "3–50 characters: letters, digits, dots, underscores and hyphens." is shown under "Username" again
+- Then "3–50 characters: letters a–z without accents, digits, dots, underscores and hyphens." is shown under "Username" again
 
 ## REG-16 · The eye at "Confirm password" shows and hides only that password
 

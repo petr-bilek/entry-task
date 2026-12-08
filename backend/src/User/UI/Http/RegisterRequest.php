@@ -15,7 +15,7 @@ final readonly class RegisterRequest
     // htmlPattern is the pattern in OpenAPI: Symfony cannot convert \z on its own.
     #[Assert\Regex(
         pattern: User::USERNAME_PATTERN,
-        message: 'Use only letters, digits, dots, underscores and hyphens.',
+        message: 'Use only letters a–z without accents, digits, dots, underscores and hyphens.',
         htmlPattern: '^[A-Za-z0-9._-]*$',
     )]
     public string $username;
