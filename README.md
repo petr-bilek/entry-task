@@ -63,6 +63,43 @@ write with a foreign `Origin` gets 403 and a request body must be JSON (415), wh
 requests may carry `X-User-Id`, the user the frontend has loaded; another user's session answers 409, so a tab never
 writes as a user who logged in in another tab. Every error is `application/problem+json` (RFC 9457).
 
+## Backend architecture
+
+`backend/src` has two modules, `Todo` and `User`, and `Shared` for what both use. Each has four layers:
+
+| Layer            | What it holds                                                                  | May use                            |
+| ---------------- | ------------------------------------------------------------------------------ | ---------------------------------- |
+| `Domain`         | entities, value objects (`TodoKey`, `UserId`), domain exceptions, repositories | `Domain`                           |
+| `Application`    | commands and their handlers, queries, DTOs                                     | `Domain`, `Application`            |
+| `Infrastructure` | Doctrine repositories, query handlers, the security user provider              | everything except `UI`             |
+| `UI`             | controllers, request bodies, HTTP listeners                                    | everything except `Infrastructure` |
+
+A module uses only itself and `Shared`; the one exception is that a todo belongs to the `User` entity.
+`backend/tests/ArchitectureTest.php` checks these directions, and that the UI never uses a repository.
+
+Writes and reads are separated (CQRS) on two synchronous Messenger buses:
+
+- **Commands** go through `command.bus` and return nothing. Their handlers change entities through a repository, and the
+  `doctrine_transaction` middleware flushes and commits; the row lock of the key counter lives in that transaction.
+- **Queries** go through `query.bus`. Their handlers read with plain DBAL straight into DTOs, without the ORM, and
+  `QueryBus::ask()` returns the result type of the query for PHPStan.
+- A controller that writes sends the command and then answers with a query. Creating a todo reads it back by the id the
+  controller generated, because its key is made inside the command.
+- The `Todo` entity checks its own title and description; the request bodies check the same limits first, so the API
+  reports each broken rule with its field.
+- Domain exceptions know nothing about HTTP: `framework.exceptions` in `backend/config/packages/framework.yaml` maps
+  them to statuses, and `ProblemExceptionListener` renders every error.
+
+Deliberate shortcuts, each a trade of purity for less code:
+
+- Entities carry their Doctrine mapping as attributes, and `User` implements Symfony's `UserInterface`. Mapping in XML
+  would keep the domain free of the framework, at the cost of a second file for each entity.
+- `Todo` relates to the `User` entity instead of holding only a `UserId`, so Doctrine knows the foreign key and its
+  `ON DELETE CASCADE`.
+- `RegisterUserHandler` uses Symfony's password hasher interface directly. A port of its own would be an interface with
+  a single implementation.
+- Query handlers live in `Infrastructure`, next to the database they read; the queries themselves are in `Application`.
+
 ## Development and tests
 
 PHP and Composer run only in the backend container; the `Makefile` wraps the commands.
