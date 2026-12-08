@@ -39,10 +39,10 @@ const Input = styled.input`
   color: ${colors.text.primary};
   font: inherit;
   font-size: ${fontSizes.text.small};
-  resize: vertical;
 
   textarea& {
     min-height: 96px;
+    resize: vertical;
   }
 `;
 

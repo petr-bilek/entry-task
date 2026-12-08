@@ -295,8 +295,8 @@ test('a failed logout keeps the user logged in and says so', {tag: ['@LOG-16']},
   await page.getByRole('button', {name: 'Log out'}).click();
 
   const alert = page.getByRole('alert');
-  // Contains: the notice also holds its "Dismiss" button (LOG-27).
-  await expect(alert).toContainText(GENERIC);
+  await expect(alert.getByText(GENERIC, {exact: true})).toBeVisible();
+  await expect(alert.getByRole('button', {name: 'Dismiss'})).toBeVisible();
   await expect(page).toHaveURL('/');
   await expect(userMenu(page, username)).toBeVisible();
   await expect(topBar(page)).toBeVisible();

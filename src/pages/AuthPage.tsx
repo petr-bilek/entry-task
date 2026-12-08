@@ -64,7 +64,7 @@ const FIELDS = ['username', 'password'];
 // Login and registration differ only in texts, the API call and where the link leads.
 function AuthPage({kind}: {kind: 'login' | 'register'}) {
   const {t} = useTranslation();
-  const {dismissNotice, signIn} = useAuth();
+  const {signIn} = useAuth();
   const [errors, setErrors] = useState<ErrorMessages>({fields: {}});
   const form = useRef<HTMLFormElement>(null);
   const formAlert = useRef<HTMLDivElement>(null);
@@ -138,12 +138,8 @@ function AuthPage({kind}: {kind: 'login' | 'register'}) {
             <Icon $src={forwardIcon} />
           </Button>
         </form>
-        {/* The notice (an expired session) belongs to the page it came with, not to the other form. */}
         <Switch>
-          {t(`${kind}.switch`)}{' '}
-          <Link to={`/${other}`} onClick={dismissNotice}>
-            {t(`${other}.link`)}
-          </Link>
+          {t(`${kind}.switch`)} <Link to={`/${other}`}>{t(`${other}.link`)}</Link>
         </Switch>
       </Card>
     </Center>

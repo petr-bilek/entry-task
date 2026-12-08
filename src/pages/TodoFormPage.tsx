@@ -62,7 +62,6 @@ function TodoForm({todo}: {todo?: Todo}) {
       );
       queryClient.setQueryData(['todos', saved.key], saved);
       void queryClient.invalidateQueries({queryKey: ['todos'], refetchType: 'none'});
-      void navigate('/');
     },
     onError: (error) => {
       // A 401 and another user's session are AuthProvider's: it logs out or reloads the user and goes to the list.
@@ -82,7 +81,9 @@ function TodoForm({todo}: {todo?: Todo}) {
     const fields: Record<string, Message> = {};
     if (!title.trim()) fields.title = {key: 'form.mandatory'};
     setErrors({fields});
-    if (!Object.keys(fields).length) mutate({title, description});
+    // Leads to the list only from the form: a user who left it while saving stays where they went.
+    if (!Object.keys(fields).length)
+      mutate({title, description}, {onSuccess: () => void navigate('/')});
   };
 
   // As in AuthPage: the focus goes to the first field with an error, or to the message of the form.
@@ -145,6 +146,9 @@ export function TodoFormPage() {
     enabled: key !== undefined,
   });
   const notFound = todo.error instanceof ApiError && todo.error.status === 404;
+  // The fields take the values of this page's own successful load, not of the cache (the todo may have changed in
+  // another tab) and not of the cache next to a failed load (a save would overwrite newer values).
+  const [mountedAt] = useState(Date.now);
 
   if (key === undefined) {
     return (
@@ -181,9 +185,8 @@ export function TodoFormPage() {
     <Card>
       <title>{t('todoForm.documentTitleEdit', {title: todo.data?.title ?? key})}</title>
       {loadError}
-      {/* The fields take the values once: not from the cache (the todo may have changed in another tab), only after
-          this page's own load. A later reload (focus, after a failed save) leaves what the user typed. */}
-      {todo.data && todo.isFetchedAfterMount ? (
+      {/* Once shown, the form stays: a later reload (focus, after a failed save) leaves what the user typed. */}
+      {todo.data && todo.dataUpdatedAt >= mountedAt ? (
         // Keyed: another todo starts with its own values, not with those typed for the previous one.
         <TodoForm key={key} todo={todo.data} />
       ) : (

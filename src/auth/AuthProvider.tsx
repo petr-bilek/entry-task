@@ -1,7 +1,7 @@
 import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query';
 import {createContext, type ReactNode, useContext, useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {useNavigate} from 'react-router';
+import {useLocation, useNavigate} from 'react-router';
 import styled from 'styled-components';
 import {getMe, logout} from '../api/auth';
 import {ApiError} from '../api/client';
@@ -29,6 +29,8 @@ type Auth = {
 const StartError = styled.div`
   padding-top: 24px;
 `;
+
+const GUEST_PATHS = ['/login', '/register'];
 
 const AuthContext = createContext<Auth | null>(null);
 
@@ -59,6 +61,14 @@ export function AuthProvider({children}: {children: ReactNode}) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [notice, setNotice] = useState<Message>();
+  // The notice belongs to the page it came with: a move between the Login and Register pages (a link, the browser's
+  // Back) drops it, the navigation it came with (409 → /, 401 → /login) does not.
+  const {pathname} = useLocation();
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    if (GUEST_PATHS.includes(pathname) && GUEST_PATHS.includes(lastPath)) setNotice(undefined);
+  }
   // A 401 of a request that ends while the user logs out is no expired session.
   const loggingOut = useRef(false);
   // Only the events below change me: a refetch on focus would send X-User-Id of whoever logged in in another tab.
