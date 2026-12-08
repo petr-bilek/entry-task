@@ -8,6 +8,7 @@ import {
   settled,
   userMenu,
 } from '../auth.page';
+import {greeting} from '../todo.page';
 
 const registerButton = (page: Page) => page.getByRole('button', {name: 'Register'});
 
@@ -43,6 +44,7 @@ test('a visitor registers and is logged in', {tag: ['@REG-01']}, async ({page}) 
   await register(page, username, 'pass-123');
 
   await expect(page).toHaveURL('/');
+  await expect(greeting(page, username)).toBeVisible();
   await expect(userMenu(page, username)).toBeVisible();
 
   await page.reload();

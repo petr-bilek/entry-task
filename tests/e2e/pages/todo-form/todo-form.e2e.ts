@@ -13,7 +13,6 @@ import {
   userHeaders,
 } from '../auth.page';
 import {
-  addTodos,
   addTodosFromFirstKey,
   back,
   comeBackToFront,
@@ -56,7 +55,7 @@ const row = (page: Page, name: string) =>
 // A user registered and logged in in the page, with todos, on the form for a new todo.
 async function openNew(page: Page, todos: NewTodo[] = []) {
   const user = await registerUser(page.request);
-  await addTodos(page, todos);
+  await addTodosFromFirstKey(page, todos);
   await page.goto('/todos/new');
   await expect(nameField(page)).toBeVisible();
 
@@ -66,7 +65,7 @@ async function openNew(page: Page, todos: NewTodo[] = []) {
 // A user registered and logged in in the page, with todos, on the edit of the first one (ZEN00001).
 async function openEdit(page: Page, todos: NewTodo[]) {
   const user = await registerUser(page.request);
-  await addTodos(page, todos);
+  await addTodosFromFirstKey(page, todos);
   await page.goto('/todos/ZEN00001/edit');
   await expect(nameField(page)).toHaveValue(todos[0].title);
 
@@ -108,7 +107,7 @@ test(
   {tag: ['@FORM-01']},
   async ({page}) => {
     const {username} = await registerUser(page.request);
-    await addTodos(page, [{title: 'Call Anna'}, {title: 'Water the plants'}]);
+    await addTodosFromFirstKey(page, [{title: 'Call Anna'}, {title: 'Water the plants'}]);
     await page.goto('/');
     await expect(greeting(page, username)).toBeVisible();
 
@@ -254,7 +253,7 @@ test(
   {tag: ['@FORM-06']},
   async ({page}) => {
     const {username} = await registerUser(page.request);
-    await addTodos(page, [{title: 'Call Anna'}, {title: 'Buy milk', description: 'Two litres'}]);
+    await addTodosFromFirstKey(page, [{title: 'Call Anna'}, {title: 'Buy milk', description: 'Two litres'}]);
     await page.goto('/');
     await expect(greeting(page, username)).toBeVisible();
 
@@ -283,7 +282,7 @@ test(
   {tag: ['@FORM-07']},
   async ({page}) => {
     await registerUser(page.request);
-    await addTodos(page, [{title: 'Buy milk', description: 'Two litres\nSemi-skimmed'}]);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk', description: 'Two litres\nSemi-skimmed'}]);
     await page.goto('/todos/ZEN00001');
     await expect(title(page, 'Buy milk')).toBeVisible();
 
@@ -422,7 +421,7 @@ test(
 
 test('the tab title names the form', {tag: ['@FORM-12']}, async ({page}) => {
   await registerUser(page.request);
-  await addTodos(page, [{title: 'Buy milk'}]);
+  await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
 
   await page.goto('/todos/new');
 
@@ -447,7 +446,7 @@ test('the back button leads to the list without saving', {tag: ['@FORM-13']}, as
 
 test('the edit shows "Loading…" until the todo arrives', {tag: ['@FORM-14']}, async ({page}) => {
   await registerUser(page.request);
-  await addTodos(page, [{title: 'Buy milk'}]);
+  await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
   const answer = gate();
   await routeTodo(page, 'GET', async (route) => {
     await answer.opened;
@@ -472,7 +471,7 @@ test(
   {tag: ['@FORM-15']},
   async ({page}) => {
     await registerUser(page.request);
-    await addTodos(page, [{title: 'Buy milk'}]);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
     await page.goto('/todos/ZEN00001');
     await expect(title(page, 'Buy milk')).toBeVisible();
     const renamed = await page.request.put('/api/todos/ZEN00001', {
@@ -643,7 +642,7 @@ test(
     const longWord = 'W'.repeat(150);
     const longTitle = `Prepare the quarterly report for the whole department ${longWord} and send it`;
     await registerUser(page.request);
-    await addTodos(page, [{title: longTitle}]);
+    await addTodosFromFirstKey(page, [{title: longTitle}]);
 
     await page.goto('/todos/ZEN00001/edit');
 
@@ -762,7 +761,7 @@ test(
   {tag: ['@FORM-26']},
   async ({page}) => {
     await registerUser(page.request);
-    await addTodos(page, [{title: 'Buy milk'}]);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
     // "Try again" must not show up even for a moment on the way.
     const seen = await watchTexts(page, ['Try again']);
     // A made-up error answer (401, an expired session), never a success.
@@ -845,7 +844,7 @@ test(
   {tag: ['@FORM-29']},
   async ({page}) => {
     await registerUser(page.request);
-    await addTodos(page, [{title: 'Buy milk'}]);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
     await page.goto('/todos/ZEN00001');
     await expect(title(page, 'Buy milk')).toBeVisible();
     const renamed = await page.request.put('/api/todos/ZEN00001', {
@@ -880,7 +879,8 @@ test(
     await saveButton(page).click();
 
     await expect(alert(page).getByText(GENERIC, {exact: true})).toBeVisible();
-    await expectAbove(alert(page), nameField(page));
+    // Above the page: above its heading, not only above the field (the form's own message is between the two).
+    await expectAbove(alert(page), title(page, 'Buy milk'));
     await expect(page).toHaveURL('/todos/ZEN00001/edit');
     await expect(nameField(page)).toHaveValue('Buy oat milk');
     await settled(page);

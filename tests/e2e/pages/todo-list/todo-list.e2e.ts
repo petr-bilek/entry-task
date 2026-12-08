@@ -14,7 +14,7 @@ import {
   userMenu,
 } from '../auth.page';
 import {
-  addTodos,
+  addTodosFromFirstKey,
   comeBackToFront,
   expectAbove,
   greeting,
@@ -30,7 +30,7 @@ import {
 // A user registered and logged in in the page, with todos, on the list.
 async function openList(page: Page, todos: NewTodo[]) {
   const {username, password} = await registerUser(page.request);
-  await addTodos(page, todos);
+  await addTodosFromFirstKey(page, todos);
   await page.goto('/');
   await expect(page.getByRole('heading', {name: `Hello ${username}!`})).toBeVisible();
 
@@ -230,7 +230,7 @@ test('a long description shows at most two lines', {tag: ['@LIST-06']}, async ({
 
 test('a failed load offers "Try again"', {tag: ['@LIST-07']}, async ({page}) => {
   const {username} = await registerUser(page.request);
-  await addTodos(page, [{title: 'Buy milk'}]);
+  await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
   let failing = true;
   await routeList(page, async (route) => {
     if (failing) await route.fulfill({status: 500, ...PROBLEM});
@@ -277,7 +277,7 @@ test(
 
 test('the list shows "Loading…" until it arrives', {tag: ['@LIST-09']}, async ({page}) => {
   const {username} = await registerUser(page.request);
-  await addTodos(page, [{title: 'Buy milk'}]);
+  await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
   const answer = gate();
   await routeList(page, async (route) => {
     await answer.opened;
@@ -543,6 +543,7 @@ test(
     const logoutAnswer = page.waitForResponse('**/api/auth/logout');
     loggedOut.open();
     await logoutAnswer;
+    await settled(page);
 
     await expect(page).toHaveURL('/login');
     await expect(page.getByRole('button', {name: 'Log in'})).toBeVisible();

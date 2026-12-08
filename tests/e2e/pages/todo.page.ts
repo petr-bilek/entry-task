@@ -21,12 +21,13 @@ export async function addTodos(page: Page, todos: NewTodo[]) {
   return keys;
 }
 
-// The stories name the keys from "ZEN00001" on: a new user's first todo has it, unless the key settings of the
-// backend differ, and then the stories cannot be verified.
+// The stories name the keys "ZEN00001", "ZEN00002"… in the order of creation: a new user's todos have them, unless
+// the key settings of the backend differ, and then the stories cannot be verified.
 export async function addTodosFromFirstKey(page: Page, todos: NewTodo[]) {
   const keys = await addTodos(page, todos);
-  if (keys.length > 0 && keys[0] !== 'ZEN00001')
-    throw new Error(`The story cannot be verified: the first todo has the key ${keys[0]}`);
+  const expected = keys.map((_, index) => `ZEN${String(index + 1).padStart(5, '0')}`);
+  if (keys.join() !== expected.join())
+    throw new Error(`The story cannot be verified: the todos have the keys ${keys.join(', ')}`);
 
   return keys;
 }
