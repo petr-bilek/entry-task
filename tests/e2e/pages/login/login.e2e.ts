@@ -16,7 +16,7 @@ function gate() {
 
 const logInButton = (page: Page) => page.getByRole('button', {name: 'Log in'});
 
-// A registered user who is not logged in (the `request` fixture has its own cookies), on the Login page.
+// A visitor (not logged in) on the Login page.
 async function openLoginAsVisitor(page: Page) {
   await page.goto('/login');
   await expect(logInButton(page)).toBeVisible();
@@ -30,7 +30,25 @@ async function logIn(page: Page, username: string, password: string) {
 }
 
 const userMenu = (page: Page, username: string) =>
-  topBar(page).getByRole('button', {name: username});
+  topBar(page).getByRole('button', {name: username, exact: true});
+
+// "The field is mandatory": `count` messages, all of them visible.
+async function expectMandatory(page: Page, count: number) {
+  const hints = page.getByText(MANDATORY);
+  await expect(hints).toHaveCount(count);
+  for (const hint of await hints.all()) await expect(hint).toBeVisible();
+}
+
+// Counts the login requests that leave the page (they are aborted: a test of "no request" needs no answer).
+async function countLoginRequests(page: Page) {
+  let count = 0;
+  await page.route('**/api/auth/login', (route) => {
+    count += 1;
+    return route.abort();
+  });
+
+  return () => count;
+}
 
 test('a user logs in and sees the top bar with their name and avatar', {tag: ['@LOG-01']}, async ({
   page,
@@ -50,8 +68,7 @@ test('a user logs in and sees the top bar with their name and avatar', {tag: ['@
 test('an empty form shows "The field is mandatory" at both fields without a request', {
   tag: ['@LOG-02'],
 }, async ({page}) => {
-  const loginRequests: string[] = [];
-  page.on('request', (r) => r.url().includes('/api/auth/login') && loginRequests.push(r.url()));
+  const loginRequests = await countLoginRequests(page);
   await openLoginAsVisitor(page);
 
   await logInButton(page).click();
@@ -59,23 +76,23 @@ test('an empty form shows "The field is mandatory" at both fields without a requ
   const form = authForm(page);
   await expect(form.username).toHaveAccessibleDescription(MANDATORY);
   await expect(form.password).toHaveAccessibleDescription(MANDATORY);
-  expect(loginRequests).toEqual([]);
+  await expectMandatory(page, 2);
   await expect(page).toHaveURL('/login');
   await expect(form.username).toBeFocused();
+  expect(loginRequests()).toBe(0);
 });
 
 test('a username of spaces only counts as empty', {tag: ['@LOG-03']}, async ({page}) => {
-  const loginRequests: string[] = [];
-  page.on('request', (r) => r.url().includes('/api/auth/login') && loginRequests.push(r.url()));
+  const loginRequests = await countLoginRequests(page);
   await openLoginAsVisitor(page);
 
   await logIn(page, '   ', 'any text');
 
   const form = authForm(page);
   await expect(form.username).toHaveAccessibleDescription(MANDATORY);
-  await expect(page.getByText(MANDATORY)).toHaveCount(1);
+  await expectMandatory(page, 1);
   await expect(form.password).toHaveAttribute('aria-invalid', 'false');
-  expect(loginRequests).toEqual([]);
+  expect(loginRequests()).toBe(0);
 });
 
 test('a wrong password shows "Invalid username or password."', {tag: ['@LOG-04']}, async ({
@@ -158,6 +175,7 @@ test('"Register" leads to the Register page', {tag: ['@LOG-10']}, async ({page})
   await page.getByRole('link', {name: 'Register'}).click();
 
   await expect(page).toHaveURL('/register');
+  await expect(page.getByRole('heading', {name: 'Create your account!'})).toBeVisible();
 });
 
 test('a failed start offers "Try again" and then shows the user', {tag: ['@LOG-11']}, async ({
@@ -193,9 +211,10 @@ test('"Log in" is disabled while the login is in progress', {tag: ['@LOG-12']}, 
 }) => {
   const {username, password} = await registerUser(request);
   const answer = gate();
+  // The held request is answered with an error (401), never with a made-up success.
   await page.route('**/api/auth/login', async (route) => {
     await answer.opened;
-    await route.continue();
+    await route.fulfill({status: 401, contentType: 'application/problem+json', body: '{}'});
   });
   await openLoginAsVisitor(page);
 
@@ -203,7 +222,8 @@ test('"Log in" is disabled while the login is in progress', {tag: ['@LOG-12']}, 
 
   await expect(logInButton(page)).toBeDisabled();
   answer.open();
-  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('alert')).toHaveText('Invalid username or password.');
+  await expect(logInButton(page)).toBeEnabled();
 });
 
 test('Enter in the password field logs in', {tag: ['@LOG-13']}, async ({page, request}) => {
@@ -256,7 +276,8 @@ test('the user menu closes with Escape, a click outside or a second click', {
 
   await trigger.click();
   await expect(logOut).toBeVisible();
-  await topBar(page).getByRole('img', {name: 'Zentask'}).click();
+  // An empty spot below the top bar (the list page is empty yet), on both displays.
+  await page.mouse.click(5, 400);
   await expect(logOut).toBeHidden();
 
   await trigger.click();
@@ -273,10 +294,11 @@ test('a failed logout keeps the user logged in and says so', {tag: ['@LOG-16']},
   await userMenu(page, username).click();
   await page.getByRole('button', {name: 'Log out'}).click();
 
-  await expect(page).toHaveURL('/');
-  await expect(userMenu(page, username)).toBeVisible();
   const alert = page.getByRole('alert');
   await expect(alert).toHaveText(GENERIC);
+  await expect(page).toHaveURL('/');
+  await expect(userMenu(page, username)).toBeVisible();
+  await expect(topBar(page)).toBeVisible();
   const bar = await topBar(page).boundingBox();
   const message = await alert.boundingBox();
   expect(message!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height);
@@ -294,7 +316,7 @@ test('a new attempt replaces the previous message', {tag: ['@LOG-17']}, async ({
 
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(form.password).toHaveAccessibleDescription(MANDATORY);
-  await expect(page.getByText(MANDATORY)).toHaveCount(1);
+  await expectMandatory(page, 1);
   await expect(form.password).toBeFocused();
 });
 
@@ -326,6 +348,7 @@ test('the user menu works from the keyboard', {tag: ['@LOG-19']}, async ({page})
 
   const logOut = page.getByRole('button', {name: 'Log out'});
   await expect(logOut).toBeVisible();
+  await expect(trigger).toBeVisible();
   await expect(trigger).toBeFocused();
   const nameBox = await trigger.boundingBox();
   const itemBox = await logOut.boundingBox();

@@ -107,6 +107,7 @@ test('a rule outside the form fields shows the general error', {tag: ['@REG-06']
   await expect(alert).toHaveText('Something went wrong. Please try again.');
   await expect(alert).toBeFocused();
   await expect(page).toHaveURL('/register');
+  await expect(authForm(page).username).toBeVisible();
   const message = await alert.boundingBox();
   const field = await authForm(page).username.boundingBox();
   expect(message!.y + message!.height).toBeLessThanOrEqual(field!.y);
@@ -118,6 +119,7 @@ test('"Log in" leads to the Login page', {tag: ['@REG-07']}, async ({page}) => {
   await page.getByRole('link', {name: 'Log in'}).click();
 
   await expect(page).toHaveURL('/login');
+  await expect(page.getByRole('heading', {name: 'It’s good to have you back!'})).toBeVisible();
 });
 
 test('the password field asks the browser for a new password', {tag: ['@REG-08']}, async ({
