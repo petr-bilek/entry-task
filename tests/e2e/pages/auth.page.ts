@@ -8,8 +8,7 @@ export const newUsername = () => `anette-${randomUUID().slice(0, 8)}`;
 
 // Registers a user through the API. The request context decides about the session: `page.request` leaves the user
 // logged in in the page, the `request` fixture (its own cookies) leaves the visitor logged out.
-export async function registerUser(request: APIRequestContext) {
-  const username = newUsername();
+export async function registerUser(request: APIRequestContext, username = newUsername()) {
   const response = await request.post('/api/auth/register', {
     data: {username, password: PASSWORD, passwordConfirmation: PASSWORD},
   });

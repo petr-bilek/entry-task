@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {expect, type Page, test} from '@playwright/test';
 import {
   authForm,
@@ -568,5 +569,46 @@ test(
     await expect(logInButton(page)).toBeVisible();
     await expect(message).toHaveCount(0);
     await expect(page.getByText(GENERIC)).toHaveCount(0);
+  }
+);
+
+test(
+  'a long username is cut short in the top bar of a phone',
+  {tag: ['@LOG-29', '@mobile-only']},
+  async ({page, request}) => {
+    // 50 characters without spaces (the longest the backend allows), unique per run.
+    const username = `long-${randomUUID()}`.slice(0, 50).padEnd(50, 'x');
+    expect(username).toHaveLength(50);
+    const {password} = await registerUser(request, username);
+    await openLoginAsVisitor(page);
+
+    await logIn(page, username, password);
+
+    await expect(page).toHaveURL('/');
+    const trigger = userMenu(page, username);
+    await expect(trigger).toBeVisible();
+    // The name is the text of the trigger itself, the one that shows the ellipsis (tag-less: the only element with it).
+    const name = trigger.getByText(username, {exact: true});
+    await expect(name).toHaveCSS('text-overflow', 'ellipsis');
+    const cut = await name.evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(cut).toBe(true);
+    // The whole logo: it keeps its proportions, lies inside the page and ends before the name.
+    const logo = topBar(page).getByRole('img', {name: 'Zentask'});
+    await expect(logo).toBeVisible();
+    const logoBox = (await logo.boundingBox())!;
+    const natural = await logo.evaluate(
+      (el: HTMLImageElement) => el.naturalWidth / el.naturalHeight
+    );
+    expect(logoBox.x).toBeGreaterThanOrEqual(0);
+    expect(logoBox.width / logoBox.height).toBeCloseTo(natural, 1);
+    expect(logoBox.x + logoBox.width).toBeLessThanOrEqual((await trigger.boundingBox())!.x);
+
+    // For screen readers: the button that opens the menu is named with the whole username (by role and exact name).
+    await expect(topBar(page).getByRole('button', {name: username, exact: true})).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
   }
 );

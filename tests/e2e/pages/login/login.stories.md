@@ -243,3 +243,12 @@ trim passwords), so it has no story.
 - Then "Something went wrong. Please try again." is shown under the top bar
 - When the network works again and they click "Log out" once more
 - Then the Login page "/login" opens with no message
+
+## LOG-29 · A long username is cut short in the top bar of a phone
+
+- Who: user · Display: mobile · Status: test
+- Given a registered user whose username is 50 characters long, without spaces
+- When they log in
+- Then the top bar shows the beginning of the username ending with "…", next to the whole "Zentask" logo
+- And for screen readers the button with the username, which opens the menu, is named with the whole username
+- And the page does not scroll sideways
