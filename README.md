@@ -24,7 +24,8 @@ the foreground. Ctrl+C stops the frontend, `make down` the stack.
 ## Configuration
 
 The defaults need no `.env`. The optional root `.env` (copy `.env.example`) is read by Docker Compose, Vite and the
-`Makefile`; for `docker compose` and `npm start`, a variable exported in the shell wins over it.
+`Makefile`. For `docker compose` and `npm start`, a variable exported in the shell wins over it; for `make` targets,
+the value from `.env` wins (the `Makefile` includes it).
 
 | Variable               | Default        | What                                                                   |
 | ---------------------- | -------------- | ---------------------------------------------------------------------- |
@@ -42,7 +43,8 @@ The defaults need no `.env`. The optional root `.env` (copy `.env.example`) is r
   and by Vite.
 - **Todo keys** (`ZEN00001`): the prefix is `TODO_KEY_PREFIX` (default `ZEN`, 1 to 10 letters A-Z) and the digit count
   `TODO_KEY_DIGITS` (default `5`, 1 to 9). The defaults are in `backend/config/services.yaml`; override them in
-  `backend/.env.local`, which is not versioned.
+  `backend/.env.local`, which is not versioned. The e2e backend shares `backend/`, and the end-to-end tests expect the
+  defaults.
 
 ## API and OpenAPI
 
@@ -56,10 +58,10 @@ serves it as Swagger UI on http://localhost:8080/api/doc (on the backend port, n
 - `GET` and `POST /api/todos`, `GET`, `PUT` and `DELETE /api/todos/{key}`, `POST /api/todos/{key}/complete` and
   `POST /api/todos/{key}/incomplete`
 
-Auth is a Symfony session cookie (`HttpOnly`, `SameSite=Lax`); nothing is kept in `localStorage`. A write with a
-foreign `Origin` gets 403 and a request body must be JSON (415), which covers CSRF without a token. Todo requests may
-carry `X-User-Id`, the user the frontend has loaded; another user's session answers 409, so a tab never writes as a user
-who logged in in another tab. Every error is `application/problem+json` (RFC 9457).
+Auth is a Symfony session cookie (`HttpOnly`, `SameSite=Lax`); no token or user data is kept in `localStorage`. A
+write with a foreign `Origin` gets 403 and a request body must be JSON (415), which covers CSRF without a token. Todo
+requests may carry `X-User-Id`, the user the frontend has loaded; another user's session answers 409, so a tab never
+writes as a user who logged in in another tab. Every error is `application/problem+json` (RFC 9457).
 
 ## Development and tests
 
@@ -88,9 +90,9 @@ The frontend checks alone are `npm test`, `npm run lint`, `npm run format:check`
 ## Notes
 
 - **PostgreSQL**, because the key counter needs a row lock and an atomic first insert
-  (`INSERT … ON CONFLICT DO NOTHING`). Each user has a row in `todo_key_counter`, locked (`SELECT … FOR UPDATE`) in
-  the transaction that creates the todo, so keys are sequential per user and a deleted todo's key is never handed out
-  again.
+  (`INSERT … ON CONFLICT DO NOTHING`). A user's row in `todo_key_counter` is created with their first todo and
+  locked (`SELECT … FOR UPDATE`) in the transaction that creates each todo, so keys are sequential per user and a
+  deleted todo's key is never handed out again.
 - **No Chakra UI:** an HTML comment in `prototype/index.html` asks for Chakra UI. I followed this README ("wire them
   into any styling solution you like") and wired `src/theme/tokens.ts` into styled-components without a UI framework.
 - **Working with AI:** I built this with Claude Code. `CLAUDE.md` loads `AGENTS.md` and this README, `REVIEW.md` holds
