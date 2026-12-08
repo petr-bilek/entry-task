@@ -192,10 +192,10 @@ trim passwords), so it has no story.
 
 ## LOG-23 · Tab out of the user menu closes it
 
-- Who: user · Display: both · Status: planned — waits on B3: today nothing on "/" takes the focus after "Log out"; the list adds "Add task +"
+- Who: user · Display: both · Status: test
 - Given the user is logged in on the list page and has opened the menu under their username
 - When they press Tab from "Log out"
-- Then the focus moves to "Add task +" and the menu closes
+- Then the focus moves to "Add task" and the menu closes
 
 ## LOG-24 · Spaces around the username at login are dropped
 
@@ -203,3 +203,34 @@ trim passwords), so it has no story.
 - Given a registered user "anette…" who is not logged in, on the Login page
 - When they fill in their username with spaces around it and their password and click "Log in"
 - Then the list page "/" opens with their username in the top bar
+
+## LOG-25 · The tab title names the Login page
+
+- Who: visitor · Display: both · Status: test
+- Given the visitor is not logged in
+- When they open "/login"
+- Then the tab title is "Log in - Zentask"
+
+## LOG-26 · The "session expired" message does not follow to the Register page
+
+- Who: user · Display: both · Status: test
+- Given the user is on "/" and their session has expired, so the next todo request answers 401, and an action on a
+  todo has led them to the Login page with "Your session has expired. Please log in again."
+- When they click "Register"
+- Then the Register page opens without the message
+- When they click "Log in"
+- Then the Login page opens without the message
+- When the message is shown on the Login page again after another expired session, and they click "Register" and then
+  go back in the browser
+- Then the Register page and then the Login page are shown, both without the message
+
+## LOG-27 · "Dismiss" closes a message shown above the page
+
+- Who: user · Display: both · Status: test
+- Given the Login page shows "Your session has expired. Please log in again." after an expired session
+- When they click "Dismiss" next to it
+- Then the message disappears and the form stays
+- When they log in again and a logout fails on the network with "Something went wrong. Please try again." under the
+  top bar
+- And they click "Dismiss" next to it
+- Then the message disappears and they stay on "/" with the top bar
