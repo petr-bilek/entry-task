@@ -1,35 +1,9 @@
 import {expect, type Locator, type Page, type Route, test} from '@playwright/test';
-import {authForm, registerUser, topBar} from '../auth.page';
+import {GENERIC, gate, logIn, registerUser, userHeaders, userMenu} from '../auth.page';
+import {addTodos, type NewTodo} from '../todo.page';
 
-const GENERIC = 'Something went wrong. Please try again.';
 const EXPIRED = 'Your session has expired. Please log in again.';
 const PROBLEM = {contentType: 'application/problem+json', body: '{}'};
-
-// A request the test holds back until `open()`: the answer of the server is only delayed. Answers made up by the test
-// are errors only (500, 401 by `route.fulfill`), never a success.
-function gate() {
-  let open!: () => void;
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-
-  return {opened, open};
-}
-
-type NewTodo = {title: string; description?: string; done?: boolean};
-
-// Creates the todos of the logged-in user through the API, in this order (a fresh user's keys are ZEN00001…).
-async function addTodos(page: Page, todos: NewTodo[]) {
-  const me = (await (await page.request.get('/api/me')).json()) as {id: string};
-  const headers = {'X-User-Id': me.id};
-  for (const {title, description, done} of todos) {
-    const created = await page.request.post('/api/todos', {headers, data: {title, description}});
-    expect(created.ok()).toBe(true);
-    if (!done) continue;
-    const {key} = (await created.json()) as {key: string};
-    expect((await page.request.post(`/api/todos/${key}/complete`, {headers})).ok()).toBe(true);
-  }
-}
 
 // A user registered and logged in in the page, with todos, on the list.
 async function openList(page: Page, todos: NewTodo[]) {
@@ -74,13 +48,6 @@ const routeList = (page: Page, answer: (route: Route) => Promise<void> | void) =
   page.route('**/api/todos', (route) =>
     route.request().method() === 'GET' ? answer(route) : route.fallback()
   );
-
-async function logIn(page: Page, username: string, password: string) {
-  const form = authForm(page);
-  await form.username.fill(username);
-  await form.password.fill(password);
-  await page.getByRole('button', {name: 'Log in'}).click();
-}
 
 test(
   "a new user sees the greeting, today's date and the empty list",
@@ -394,7 +361,7 @@ test(
       await route.continue();
     });
 
-    await topBar(page).getByRole('button', {name: first.username, exact: true}).click();
+    await userMenu(page, first.username).click();
     await page.getByRole('button', {name: 'Log out'}).click();
     await expect(page).toHaveURL('/login');
     await logIn(page, second.username, second.password);
@@ -493,9 +460,8 @@ test(
   {tag: ['@LIST-17']},
   async ({page}) => {
     await openList(page, [{title: 'Buy milk'}]);
-    const me = (await (await page.request.get('/api/me')).json()) as {id: string};
     const deleted = await page.request.delete('/api/todos/ZEN00001', {
-      headers: {'X-User-Id': me.id},
+      headers: await userHeaders(page.request),
     });
     expect(deleted.ok()).toBe(true);
 
@@ -547,7 +513,7 @@ test(
     });
 
     await circle(page, 'Buy milk').click();
-    await topBar(page).getByRole('button', {name: username, exact: true}).click();
+    await userMenu(page, username).click();
     await page.getByRole('button', {name: 'Log out'}).click();
     completed.open();
 

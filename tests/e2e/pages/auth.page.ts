@@ -13,7 +13,8 @@ export async function registerUser(request: APIRequestContext) {
   const response = await request.post('/api/auth/register', {
     data: {username, password: PASSWORD, passwordConfirmation: PASSWORD},
   });
-  if (!response.ok()) throw new Error(`The test user could not be registered: ${response.status()}`);
+  if (!response.ok())
+    throw new Error(`The test user could not be registered: ${response.status()}`);
 
   return {username, password: PASSWORD};
 }
@@ -26,3 +27,34 @@ export const authForm = (page: Page) => ({
 });
 
 export const topBar = (page: Page) => page.getByRole('banner');
+
+export const GENERIC = 'Something went wrong. Please try again.';
+
+// A request the test holds back until `open()`: the answer of the server is only delayed. Answers made up by the test
+// are errors only (500, 401 by `route.fulfill`), never a success.
+export function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+
+  return {opened, open};
+}
+
+export async function logIn(page: Page, username: string, password: string) {
+  const form = authForm(page);
+  await form.username.fill(username);
+  await form.password.fill(password);
+  await page.getByRole('button', {name: 'Log in'}).click();
+}
+
+// The trigger of the user menu in the top bar (avatar and username).
+export const userMenu = (page: Page, username: string) =>
+  topBar(page).getByRole('button', {name: username, exact: true});
+
+// The header the app sends with every todo request: the id of the user logged in through `request` (`GET /api/me`).
+export async function userHeaders(request: APIRequestContext) {
+  const me = (await (await request.get('/api/me')).json()) as {id: string};
+
+  return {'X-User-Id': me.id};
+}

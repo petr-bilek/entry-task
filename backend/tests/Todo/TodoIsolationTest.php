@@ -89,6 +89,7 @@ final class TodoIsolationTest extends ApiTestCase
     {
         yield 'list' => ['GET', '/api/todos'];
         yield 'create' => ['POST', '/api/todos'];
+        yield 'show' => ['GET', '/api/todos/ZEN00001'];
         yield 'complete' => ['POST', '/api/todos/ZEN00001/complete'];
         yield 'incomplete' => ['POST', '/api/todos/ZEN00001/incomplete'];
     }
