@@ -16,27 +16,28 @@ final class UserTest extends TestCase
         self::assertSame(User::canonicalize('ANETTE'), User::canonicalize('anette'));
     }
 
-    public function testSerializedUserHoldsNoPasswordHash(): void
+    public function testSerializedUserHoldsNothingOfThePassword(): void
     {
         $hash = '$2y$13$abcdefghijklmnopqrstuuK2v0r1y8bJm3y5y6x7z8a9b0c1d2e3f';
 
         $serialized = serialize(new User(UserId::generate(), 'anette', $hash));
 
         self::assertStringNotContainsString($hash, $serialized);
-        self::assertStringContainsString(hash('crc32c', $hash), $serialized);
+        self::assertStringNotContainsString(hash('crc32c', $hash), $serialized);
+        self::assertStringNotContainsString('password', $serialized);
     }
 
-    public function testUnserializedUserIsTheSameUserWithTheChecksum(): void
+    public function testUserFromTheSessionEqualsTheUserFromTheDatabase(): void
     {
         $id = UserId::generate();
-        $hash = '$2y$13$abcdefghijklmnopqrstuuK2v0r1y8bJm3y5y6x7z8a9b0c1d2e3f';
+        $fromDatabase = new User($id, 'Anette', '$2y$13$abcdefghijklmnopqrstuuK2v0r1y8bJm3y5y6x7z8a9b0c1d2e3f');
 
-        $user = unserialize(serialize(new User($id, 'Anette', $hash)));
+        $fromSession = unserialize(serialize($fromDatabase));
 
-        self::assertInstanceOf(User::class, $user);
-        self::assertSame($id->toString(), $user->getUserIdentifier());
-        // Symfony compares this with the CRC32C of the hash it loads from the database.
-        self::assertSame(hash('crc32c', $hash), $user->getPassword());
+        self::assertInstanceOf(User::class, $fromSession);
+        self::assertSame($id->toString(), $fromSession->getUserIdentifier());
+        self::assertTrue($fromSession->isEqualTo($fromDatabase));
+        self::assertFalse($fromSession->isEqualTo(new User(UserId::generate(), 'Anette', 'hash')));
     }
 
     public function testUsernamePatternRejectsTrailingNewline(): void

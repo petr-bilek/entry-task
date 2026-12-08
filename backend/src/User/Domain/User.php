@@ -6,6 +6,7 @@ namespace App\User\Domain;
 
 use App\Shared\Domain\UserId;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Security\Core\User\EquatableInterface;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Uid\Uuid;
@@ -15,7 +16,7 @@ use Symfony\Component\Uid\Uuid;
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'app_user')]
-class User implements UserInterface, PasswordAuthenticatedUserInterface
+class User implements UserInterface, PasswordAuthenticatedUserInterface, EquatableInterface
 {
     /** Letters, digits, dots, underscores and hyphens; the length is checked separately. */
     public const string USERNAME_PATTERN = '/^[A-Za-z0-9._-]*\z/';
@@ -67,10 +68,22 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     }
 
     /**
-     * What the session keeps of the user. Instead of the password hash only its CRC32C: enough for Symfony to log the
-     * user out after a password change, useless for cracking the password from a session file.
+     * A side effect of logging in through the session: on every request that needs the user, the firewall loads it again
+     * from the database (UserProvider::refreshUser(), one query by id) and then calls this to compare it with the copy
+     * from the session. The same id is the same user. The password is not compared, so the session does not need it.
      *
-     * @return array{id: string, username: string, usernameCanonical: string, password: string}
+     * There is no password change yet; when there is one, compare something here that the change alters, so that it
+     * logs out the user's other sessions.
+     */
+    public function isEqualTo(UserInterface $user): bool
+    {
+        return $user instanceof self && $this->id->equals($user->id);
+    }
+
+    /**
+     * What the session keeps of the user: no password, not even a checksum of it (see isEqualTo()).
+     *
+     * @return array{id: string, username: string, usernameCanonical: string}
      */
     public function __serialize(): array
     {
@@ -78,19 +91,20 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
             'id' => $this->id->toRfc4122(),
             'username' => $this->username,
             'usernameCanonical' => $this->usernameCanonical,
-            'password' => hash('crc32c', $this->password),
         ];
     }
 
     /**
-     * @param array{id: string, username: string, usernameCanonical: string, password: string} $data
+     * The password stays empty: this copy is only compared by isEqualTo(), the request then uses the user just loaded.
+     *
+     * @param array{id: string, username: string, usernameCanonical: string} $data
      */
     public function __unserialize(array $data): void
     {
         $this->id = Uuid::fromString($data['id']);
         $this->username = $data['username'];
         $this->usernameCanonical = $data['usernameCanonical'];
-        $this->password = $data['password'];
+        $this->password = '';
     }
 
     #[\Deprecated]
