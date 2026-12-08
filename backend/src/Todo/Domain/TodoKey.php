@@ -12,7 +12,10 @@ final readonly class TodoKey
     /** Any key a valid configuration can produce, so keys made under an older prefix still match. */
     public const string PATTERN = '[A-Z]{1,10}[0-9]{1,9}';
 
-    private function __construct(public string $value)
+    /**
+     * @param int $number the user's todo number, which also orders the list
+     */
+    private function __construct(public string $value, public int $number)
     {
     }
 
@@ -33,6 +36,6 @@ final readonly class TodoKey
             throw new TodoKeyOverflow(\sprintf('No todo keys are left: %d does not fit in %d digits.', $number, $width));
         }
 
-        return new self($prefix.str_pad((string) $number, $width, '0', \STR_PAD_LEFT));
+        return new self($prefix.str_pad((string) $number, $width, '0', \STR_PAD_LEFT), $number);
     }
 }

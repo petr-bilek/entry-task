@@ -10,6 +10,7 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Uid\UuidV7;
 
 /**
  * Functional API tests: DAMA rolls the database back after each test.
@@ -59,16 +60,18 @@ abstract class ApiTestCase extends WebTestCase
     /**
      * Inserts a todo past the API, e.g. with a key the current configuration would not make.
      */
-    protected function insertTodo(string $userId, string $key, ?Uuid $id = null): void
+    protected function insertTodo(string $userId, string $key, ?UuidV7 $id = null): void
     {
+        $id ??= Uuid::v7();
         static::getContainer()->get(Connection::class)->insert('todo', [
-            'id' => ($id ?? Uuid::v7())->toRfc4122(),
+            'id' => $id->toRfc4122(),
             'user_id' => $userId,
             'key' => $key,
+            'number' => (int) ltrim($key, 'A..Z'),
             'title' => $key,
             'description' => '',
             'done' => false,
-            'created_at' => '2026-12-07 10:00:00+00',
+            'created_at' => $id->getDateTime()->format('Y-m-d H:i:sP'),
         ], ['done' => ParameterType::BOOLEAN]);
     }
 

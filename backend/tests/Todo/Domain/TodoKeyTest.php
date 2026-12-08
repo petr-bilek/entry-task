@@ -28,6 +28,7 @@ final class TodoKeyTest extends TestCase
         $todoKey = TodoKey::create($prefix, $digits, $number);
 
         self::assertSame($key, $todoKey->value);
+        self::assertSame($number, $todoKey->number);
         self::assertMatchesRegularExpression('/^'.TodoKey::PATTERN.'$/', $todoKey->value);
     }
 

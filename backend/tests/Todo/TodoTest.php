@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Todo;
 
 use App\Tests\ApiTestCase;
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Uid\Uuid;
 
@@ -23,6 +24,21 @@ final class TodoTest extends ApiTestCase
         self::assertSame(201, $response->getStatusCode());
         self::assertSame(['key' => 'ZEN00001', 'title' => 'Buy milk', 'description' => '2 l', 'done' => false], $this->body());
         self::assertSame('/api/todos/ZEN00001', $response->headers->get('Location'));
+    }
+
+    public function testCreatedTodoRecordsWhenItWasCreated(): void
+    {
+        // Whole seconds, like the column (TIMESTAMP(0)).
+        $before = new \DateTimeImmutable('@'.time());
+        $this->createTodo();
+        $after = new \DateTimeImmutable('@'.(time() + 1));
+
+        $createdAt = static::getContainer()->get(Connection::class)->fetchOne("SELECT created_at FROM todo WHERE key = 'ZEN00001'");
+        \assert(\is_string($createdAt));
+        $createdAt = new \DateTimeImmutable($createdAt);
+
+        self::assertGreaterThanOrEqual($before, $createdAt);
+        self::assertLessThanOrEqual($after, $createdAt);
     }
 
     public function testMissingOrNullDescriptionIsEmpty(): void
@@ -88,17 +104,22 @@ final class TodoTest extends ApiTestCase
         ], $this->body());
     }
 
-    public function testListIsOrderedByIdNotByKey(): void
+    /**
+     * The id is made before the counter lock, so two creations at the same time can have ids in the other order.
+     */
+    public function testListIsOrderedByKeyNumberNotById(): void
     {
         $userId = $this->currentUserId();
         $earlier = Uuid::v7();
         $later = Uuid::v7();
-        $this->insertTodo($userId, 'ZEN00001', $later);
         $this->insertTodo($userId, 'ZEN00002', $earlier);
+        $this->insertTodo($userId, 'ZEN00001', $later);
+        // A key under an older prefix keeps its place by number, not by the letters.
+        $this->insertTodo($userId, 'A00003');
 
         $this->client->request('GET', '/api/todos');
 
-        self::assertSame(['ZEN00002', 'ZEN00001'], array_column($this->body(), 'key'));
+        self::assertSame(['ZEN00001', 'ZEN00002', 'A00003'], array_column($this->body(), 'key'));
     }
 
     public function testShowsTodoByKey(): void

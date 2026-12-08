@@ -44,7 +44,7 @@ final readonly class TodoQueryHandler
     public function list(ListTodos $query): array
     {
         /** @var list<array{key: string, title: string, description: string, done: bool}> $rows */
-        $rows = $this->connection->fetchAllAssociative(self::SELECT.' ORDER BY id', ['userId' => $query->userId->toString()]);
+        $rows = $this->connection->fetchAllAssociative(self::SELECT.' ORDER BY number', ['userId' => $query->userId->toString()]);
 
         return array_map(TodoDto::fromRow(...), $rows);
     }
