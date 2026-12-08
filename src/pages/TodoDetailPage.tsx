@@ -1,0 +1,229 @@
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useState} from 'react';
+import {useTranslation} from 'react-i18next';
+import {Link, useNavigate, useParams} from 'react-router';
+import styled from 'styled-components';
+import {ApiError} from '../api/client';
+import {deleteTodo, getTodo, setTodoDone} from '../api/todos';
+import type {Todo} from '../api/types';
+import backIcon from '../assets/icons/icon-backwards.svg';
+import forwardIcon from '../assets/icons/icon-forward.svg';
+import {useAuth} from '../auth/AuthProvider';
+import {Alert} from '../components/Alert';
+import {Button} from '../components/Button';
+import {Card} from '../components/Card';
+import {CheckMark} from '../components/Checkbox';
+import {Icon} from '../components/Icon';
+import {Spinner} from '../components/Spinner';
+import {colors, fontSizes, fontWeights, monoFontFamily} from '../theme/tokens';
+import {
+  errorMessages,
+  type Message,
+  messageText,
+  SESSION_USER_MISMATCH,
+} from '../utils/errorMessages';
+
+const Head = styled.div`
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 24px;
+`;
+
+const Back = styled(Link)`
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: ${colors.fill.gray};
+  color: ${colors.text.primary};
+
+  &:hover {
+    background: ${colors.fill.grayHover};
+  }
+`;
+
+const Title = styled.h1`
+  min-width: 0;
+  font-size: ${fontSizes.heading[3]};
+  font-weight: ${fontWeights.heading[1]};
+  overflow-wrap: anywhere;
+`;
+
+const Key = styled.span`
+  margin-left: 8px;
+  color: ${colors.text.tertiary};
+  font-family: ${monoFontFamily};
+  font-size: ${fontSizes.text.xxsmall};
+`;
+
+// The whole description with its line breaks.
+const Description = styled.p<{$empty: boolean}>`
+  margin-bottom: 24px;
+  color: ${({$empty}) => ($empty ? colors.text.tertiary : colors.text.primary)};
+  font-size: ${fontSizes.text.small};
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+`;
+
+const Actions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+
+  @media (max-width: 480px) {
+    & > ${Button} {
+      width: 100%;
+    }
+  }
+`;
+
+const Toggle = styled.button`
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: ${colors.text.primary};
+  font: inherit;
+  font-size: ${fontSizes.text.small};
+  font-weight: ${fontWeights.text.alternative};
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+`;
+
+function Header({title, todoKey}: {title: string; todoKey?: string}) {
+  const {t} = useTranslation();
+
+  return (
+    <Head>
+      <Back to="/" aria-label={t('todoDetail.back')}>
+        <Icon $src={backIcon} />
+      </Back>
+      <Title>{title}</Title>
+      {todoKey && <Key>{todoKey}</Key>}
+    </Head>
+  );
+}
+
+export function TodoDetailPage() {
+  const {t} = useTranslation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const user = useAuth().user!;
+  const key = useParams().key!;
+  const [actionError, setActionError] = useState<Message>();
+  const todo = useQuery({queryKey: ['todos', key], queryFn: () => getTodo(user.id, key)});
+  const notFound = todo.error instanceof ApiError && todo.error.status === 404;
+
+  const onMutate = () => setActionError(undefined);
+  const onError = (error: Error) => {
+    // A 401 and another user's session are AuthProvider's: it logs out or reloads the user and the todos.
+    const session =
+      error instanceof ApiError &&
+      (error.status === 401 || error.problem?.type === SESSION_USER_MISMATCH);
+    if (session) return;
+    setActionError(errorMessages(error).message);
+    // The todo may be out of date (changed or deleted meanwhile): reload it and the list under the message.
+    return queryClient.invalidateQueries({queryKey: ['todos']});
+  };
+  const toggle = useMutation({
+    mutationFn: ({done}: Todo) => setTodoDone(user.id, key, !done),
+    onMutate,
+    // Awaited: the toggle stays blocked until the fresh todo is in; the list is refreshed too.
+    onSuccess: () => queryClient.invalidateQueries({queryKey: ['todos']}),
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteTodo(user.id, key),
+    onMutate,
+    // Away first, then drop the detail: refetched while still open, it would flash "Task not found".
+    // The list loses the todo at once, so it does not show it until the refresh is in.
+    onSuccess: () => {
+      queryClient.setQueryData<Todo[]>(['todos'], (todos) =>
+        todos?.filter((other) => other.key !== key)
+      );
+      void navigate('/');
+      queryClient.removeQueries({queryKey: ['todos', key]});
+      return queryClient.invalidateQueries({queryKey: ['todos'], exact: true});
+    },
+    onError,
+  });
+  const busy = toggle.isPending || remove.isPending;
+
+  const documentTitle = (
+    <title>
+      {t('todoDetail.documentTitle', {
+        title: todo.data?.title ?? (notFound ? t('todoDetail.notFound') : key),
+      })}
+    </title>
+  );
+
+  if (notFound) {
+    return (
+      <Card>
+        {documentTitle}
+        <Header title={t('todoDetail.notFound')} />
+      </Card>
+    );
+  }
+
+  // A failed load or reload (after an action) offers "Try again", above the todo when there is one, as on the list.
+  const loadError = todo.isError && !todo.isFetching && (
+    <Alert
+      action={
+        <Button $variant="ghost" onClick={() => void todo.refetch()}>
+          {t('common.tryAgain')}
+        </Button>
+      }
+    >
+      {messageText(t, errorMessages(todo.error).message!)}
+    </Alert>
+  );
+
+  if (!todo.data) {
+    return (
+      <Card>
+        {documentTitle}
+        {loadError}
+        {todo.isFetching && <Spinner />}
+      </Card>
+    );
+  }
+
+  const {key: todoKey, title, description, done} = todo.data;
+
+  return (
+    <Card>
+      {documentTitle}
+      {loadError}
+      {actionError && <Alert>{messageText(t, actionError)}</Alert>}
+      <Header title={title} todoKey={todoKey} />
+      <Description $empty={!description}>
+        {description || t('todoDetail.noDescription')}
+      </Description>
+      <Actions>
+        <Button as={Link} to={`/todos/${key}/edit`}>
+          {t('todoDetail.edit')}
+          <Icon $src={forwardIcon} />
+        </Button>
+        <Toggle type="button" disabled={busy} onClick={() => toggle.mutate(todo.data)}>
+          <CheckMark $checked={done} aria-hidden />
+          {t(done ? 'todoDetail.markIncomplete' : 'todoDetail.markCompleted')}
+        </Toggle>
+        <Button $variant="danger" disabled={busy} onClick={() => remove.mutate()}>
+          {t('todoDetail.delete')}
+        </Button>
+      </Actions>
+    </Card>
+  );
+}
