@@ -67,17 +67,30 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     }
 
     /**
-     * The session keeps only a CRC32C of the hash: enough for Symfony to log the user out after a password change,
-     * useless for cracking the password from a session file.
+     * What the session keeps of the user. Instead of the password hash only its CRC32C: enough for Symfony to log the
+     * user out after a password change, useless for cracking the password from a session file.
      *
-     * @return array<mixed>
+     * @return array{id: string, username: string, usernameCanonical: string, password: string}
      */
     public function __serialize(): array
     {
-        $data = (array) $this;
-        $data["\0".self::class."\0password"] = hash('crc32c', $this->password);
+        return [
+            'id' => $this->id->toRfc4122(),
+            'username' => $this->username,
+            'usernameCanonical' => $this->usernameCanonical,
+            'password' => hash('crc32c', $this->password),
+        ];
+    }
 
-        return $data;
+    /**
+     * @param array{id: string, username: string, usernameCanonical: string, password: string} $data
+     */
+    public function __unserialize(array $data): void
+    {
+        $this->id = Uuid::fromString($data['id']);
+        $this->username = $data['username'];
+        $this->usernameCanonical = $data['usernameCanonical'];
+        $this->password = $data['password'];
     }
 
     #[\Deprecated]
