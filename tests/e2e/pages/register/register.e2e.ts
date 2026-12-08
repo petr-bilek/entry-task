@@ -1,5 +1,5 @@
 import {expect, type Page, test} from '@playwright/test';
-import {authForm, newUsername, PASSWORD, registerUser, topBar} from '../auth.page';
+import {authForm, MANDATORY, newUsername, PASSWORD, registerUser, topBar} from '../auth.page';
 
 const registerButton = (page: Page) => page.getByRole('button', {name: 'Register'});
 
@@ -12,7 +12,6 @@ async function openRegister(page: Page) {
 const confirmation = (page: Page) =>
   page.getByRole('textbox', {name: 'Confirm password', exact: true});
 
-const MANDATORY = 'The field is mandatory';
 const USERNAME_RULE = '3–50 characters: letters a–z without accents, digits, dots, underscores and hyphens.';
 const PASSWORD_RULE = 'At least 8 characters.';
 const USERNAME_SHORT = 'This value is too short. It should have 3 characters or more.';

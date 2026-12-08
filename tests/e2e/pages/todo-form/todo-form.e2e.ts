@@ -13,6 +13,8 @@ import {
   gate,
   loading,
   logIn,
+  MANDATORY,
+  MISMATCH,
   PROBLEM,
   registerUser,
   userHeaders,
@@ -28,9 +30,6 @@ import {
   title,
   tryAgain,
 } from '../todo.page';
-
-const MISMATCH = 'You are signed in as another user in another tab. Nothing was saved.';
-const MANDATORY = 'The field is mandatory';
 
 const nameField = (page: Page) => page.getByRole('textbox', {name: 'Task name', exact: true});
 const descriptionField = (page: Page) =>
@@ -90,6 +89,18 @@ const routeTodo = (
 const isCreate = (request: Request) =>
   request.method() === 'POST' && new URL(request.url()).pathname === '/api/todos';
 
+// The create request of the page is done (the answer is in); a request that fails ends the test with that, instead of
+// the wait running into the timeout.
+const createDone = (page: Page) =>
+  Promise.race([
+    page.waitForEvent('requestfinished', {predicate: isCreate}),
+    page
+      .waitForEvent('requestfailed', {predicate: isCreate})
+      .then((request) =>
+        Promise.reject(new Error(`The create failed: ${request.failure()?.errorText}`))
+      ),
+  ]);
+
 // The request that loads the todo ZEN00001 ("GET /api/todos/ZEN00001").
 const isLoad = (request: Request) =>
   request.method() === 'GET' && new URL(request.url()).pathname === '/api/todos/ZEN00001';
@@ -105,22 +116,32 @@ const settled = (page: Page) =>
   );
 
 // Notes every text of `texts` that is on the page at any moment (only while its path is `onPath` when given): the
-// page notes it when the text shows up, so that a moment between two checks of the test cannot hide it.
-async function watchTexts(page: Page, texts: string[], onPath?: string) {
+// page notes it when the text shows up, so that a moment between two checks of the test cannot hide it. Watching
+// starts with the page, or with `start()` when `manual` (the earlier texts, say a heading, are not the point).
+async function watchTexts(page: Page, texts: string[], onPath?: string, manual = false) {
+  type Watch = {seen: string[]; watching: boolean};
   await page.addInitScript(
-    ({texts, onPath}) => {
-      const seen: string[] = [];
-      (window as unknown as {seen: string[]}).seen = seen;
+    ({texts, onPath, manual}) => {
+      const watch: Watch = {seen: [], watching: !manual};
+      (window as unknown as {watch: Watch}).watch = watch;
       new MutationObserver(() => {
+        if (!watch.watching) return;
         if (onPath !== undefined && location.pathname !== onPath) return;
         const body = document.body?.textContent ?? '';
-        for (const text of texts) if (body.includes(text) && !seen.includes(text)) seen.push(text);
+        for (const text of texts)
+          if (body.includes(text) && !watch.seen.includes(text)) watch.seen.push(text);
       }).observe(document, {childList: true, subtree: true, characterData: true});
     },
-    {texts, onPath}
+    {texts, onPath, manual}
   );
 
-  return () => page.evaluate(() => (window as unknown as {seen: string[]}).seen);
+  return {
+    start: () =>
+      page.evaluate(() => {
+        (window as unknown as {watch: Watch}).watch.watching = true;
+      }),
+    seen: () => page.evaluate(() => (window as unknown as {watch: Watch}).watch.seen),
+  };
 }
 
 type Todos = {key: string; title: string; description?: string}[];
@@ -149,17 +170,24 @@ async function switchToB(
   await expect(second).toHaveURL('/login');
   await logIn(second, userB.username, userB.password);
   await expect(greeting(second, userB.username)).toBeVisible();
+  await second.close();
 }
 
 // What the first tab does when it comes back to the front: TanStack Query listens to this event on the window.
-const comeBackToFront = (page: Page) =>
-  page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+async function comeBackToFront(page: Page) {
+  await page.bringToFront();
+  expect(await page.evaluate(() => document.visibilityState)).toBe('visible');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+}
 
 // The todos of the user logged in in the page's browser (after the switch: of B).
 async function todosOfCurrentUser(page: Page) {
   const response = await page.request.get('/api/todos', {
     headers: await userHeaders(page.request),
   });
+  expect(response.ok(), `the todos could not be read through the API: ${response.status()}`).toBe(
+    true
+  );
 
   return (await response.json()) as Todos;
 }
@@ -172,6 +200,9 @@ async function todosOfUser(
   const login = await request.post('/api/auth/login', {data: {username, password}});
   expect(login.ok(), `the user ${username} could not log in through the API`).toBe(true);
   const response = await request.get('/api/todos', {headers: await userHeaders(request)});
+  expect(response.ok(), `the todos of ${username} could not be read: ${response.status()}`).toBe(
+    true
+  );
 
   return (await response.json()) as Todos;
 }
@@ -302,7 +333,7 @@ test('"Cancel" leads to the list without a new todo', {tag: ['@FORM-05']}, async
   });
   await addTask(page).click();
   await nameField(page).fill('Water the plants');
-  const created = page.waitForResponse((response) => isCreate(response.request()));
+  const created = createDone(page);
   await createButton(page).click();
   await cancelLink(page).click();
   await expect(page).toHaveURL('/');
@@ -310,7 +341,7 @@ test('"Cancel" leads to the list without a new todo', {tag: ['@FORM-05']}, async
   await expect(title(page, 'Call Anna')).toBeVisible();
 
   answer.open();
-  await (await created).finished();
+  await created;
   await settled(page);
 
   await expect(page).toHaveURL('/todos/ZEN00001');
@@ -420,12 +451,17 @@ test(
   {tag: ['@FORM-10', '@desktop-only']},
   async ({page, request}) => {
     const {userA, userB} = await twoUsers(page, [{title: 'Call Anna'}], [{title: 'Buy milk'}]);
-    // A's todo is on the list for a moment only if the page shows the stale list of A.
-    const leaked = await watchTexts(page, ['Buy milk', 'Buy oat milk'], '/');
-    await page.goto('/todos/ZEN00001/edit');
+    // A's list is in the cache of the page (the edit is opened from it), so it would show for a moment if the app kept
+    // it: the list is watched from the click on "Save changes" on.
+    const leaked = await watchTexts(page, ['Buy milk', 'Buy oat milk'], '/', true);
+    await page.goto('/');
+    await expect(listed(page, 'To-do', 'Buy milk')).toBeVisible();
+    await row(page, 'Buy milk').getByRole('button', {name: 'More', exact: true}).click();
+    await row(page, 'Buy milk').getByRole('button', {name: 'Edit', exact: true}).click();
     await expect(nameField(page)).toHaveValue('Buy milk');
     await nameField(page).fill('Buy oat milk');
     await switchToB(page, userA, userB);
+    await leaked.start();
 
     await saveButton(page).click();
 
@@ -434,7 +470,7 @@ test(
     await expect(listed(page, 'To-do', 'Call Anna')).toBeVisible();
     await expect(alert(page)).toContainText(MISMATCH);
     await expectAbove(alert(page), greeting(page, userB.username));
-    expect(await leaked()).toEqual([]);
+    expect(await leaked.seen()).toEqual([]);
     // Now the cookie is B's: B's todos are as they were, and so are A's.
     expect(await todosOfCurrentUser(page)).toMatchObject([{key: 'ZEN00001', title: 'Call Anna'}]);
     expect(await todosOfUser(request, userA)).toMatchObject([{key: 'ZEN00001', title: 'Buy milk'}]);
@@ -463,6 +499,7 @@ test(
 
     await switchToB(page, userA, userB);
     await comeBackToFront(page);
+    await settled(page);
     // The refetch of `me` on focus is off: nothing asks who is logged in until the create is answered.
     expect(meRequests).toHaveLength(atStart);
     const created = page.waitForResponse((response) => isCreate(response.request()));
@@ -478,7 +515,7 @@ test(
     await expect(greeting(page, userB.username)).toBeVisible();
     await expect(alert(page)).toContainText(MISMATCH);
     expect(meRequests).toHaveLength(atStart + 1);
-    expect(await leaked()).toEqual([]);
+    expect(await leaked.seen()).toEqual([]);
     expect(await todosOfCurrentUser(page)).toEqual([]);
   }
 );
@@ -650,6 +687,10 @@ test(
 
 test('the form works from the keyboard', {tag: ['@FORM-19', '@desktop-only']}, async ({page}) => {
   await openNew(page);
+  let creates = 0;
+  page.on('request', (request) => {
+    if (isCreate(request)) creates += 1;
+  });
 
   await back(page).focus();
   await page.keyboard.press('Tab');
@@ -666,7 +707,9 @@ test('the form works from the keyboard', {tag: ['@FORM-19', '@desktop-only']}, a
   await descriptionField(page).press('Enter');
 
   await expect(descriptionField(page)).toHaveValue('Two litres\n');
+  await settled(page);
   await expect(page).toHaveURL('/todos/new');
+  expect(creates).toBe(0);
 
   await nameField(page).press('Enter');
 
@@ -825,7 +868,7 @@ test(
 
     await expect(page).toHaveURL('/login');
     await expect(page.getByText(EXPIRED, {exact: true})).toBeVisible();
-    expect(await seen()).toEqual([]);
+    expect(await seen.seen()).toEqual([]);
   }
 );
 

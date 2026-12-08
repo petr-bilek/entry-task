@@ -28,6 +28,9 @@ export const authForm = (page: Page) => ({
 
 export const topBar = (page: Page) => page.getByRole('banner');
 
+export const MANDATORY = 'The field is mandatory';
+// The message of the app about another user's session in another tab (a 409 at saving, shown above any page).
+export const MISMATCH = 'You are signed in as another user in another tab. Nothing was saved.';
 export const GENERIC = 'Something went wrong. Please try again.';
 export const EXPIRED = 'Your session has expired. Please log in again.';
 // The body of an error answer made up by the test (`route.fulfill`).

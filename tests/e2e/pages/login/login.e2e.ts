@@ -5,14 +5,13 @@ import {
   GENERIC,
   gate,
   logIn,
+  MANDATORY,
   PROBLEM,
   registerUser,
   topBar,
   userMenu,
 } from '../auth.page';
 import {addTodos, expectAbove} from '../todo.page';
-
-const MANDATORY = 'The field is mandatory';
 
 const logInButton = (page: Page) => page.getByRole('button', {name: 'Log in'});
 

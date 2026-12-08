@@ -6,6 +6,7 @@ import {
   gate,
   loading,
   logIn,
+  MISMATCH,
   PROBLEM,
   registerUser,
   userHeaders,
@@ -21,8 +22,6 @@ import {
   title,
   tryAgain,
 } from '../todo.page';
-
-const MISMATCH = 'You are signed in as another user in another tab. Nothing was saved.';
 
 // A user registered and logged in in the page, with todos, on the detail of the first one (ZEN00001).
 async function openDetail(page: Page, todos: NewTodo[]) {

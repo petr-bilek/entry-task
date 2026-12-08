@@ -29,11 +29,13 @@ export const listed = (page: Page, section: 'To-do' | 'Completed', name: string)
     .filter({has: page.getByRole('heading', {name: section, exact: true})})
     .getByRole('link', {name, exact: true});
 
-// The bottom of a box above the top of another one: the message stands above the form.
+// The bottom of one box is not below the top of another one: `upper` stands above `lower` (a message above a heading
+// or a form, the top bar above a message).
 export async function expectAbove(upper: Locator, lower: Locator) {
   const high = await upper.boundingBox();
   const low = await lower.boundingBox();
-  expect(high!.y + high!.height).toBeLessThanOrEqual(low!.y);
+  if (!high || !low) throw new Error('A box to compare is not on the page (not visible).');
+  expect(high.y + high.height).toBeLessThanOrEqual(low.y);
 }
 
 // The line boxes of a text (its range): the number of lines it is wrapped to and how far right the text reaches.
