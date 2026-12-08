@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace App\Shared\UI\Http;
 
-use App\Todo\Domain\TodoKeyOverflow;
-use App\Todo\Domain\TodoNotFound;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
@@ -19,21 +16,17 @@ use Symfony\Component\Validator\Exception\ValidationFailedException;
 /**
  * Renders every error as application/problem+json, whatever the Accept header says; the backend serves only the API.
  *
- * Two steps around Symfony's ErrorListener, which logs at priority 0 and renders at -128: toHttpException() runs
- * before the log, so a missing todo is logged as a client error and not as a critical one; __invoke() renders the
- * response before Symfony's error page.
+ * Three steps, with Symfony's ErrorListener in the middle:
+ * - unwrap() at priority 1 takes the exception out of Messenger's wrapper;
+ * - ErrorListener at priority 0 turns domain exceptions into HTTP exceptions as framework.exceptions in
+ *   framework.yaml says, and logs them;
+ * - __invoke() at -64 renders the response, before Symfony's error page at -128.
  */
-#[AsEventListener(event: KernelEvents::EXCEPTION, method: 'toHttpException', priority: 1)]
+#[AsEventListener(event: KernelEvents::EXCEPTION, method: 'unwrap', priority: 1)]
 #[AsEventListener(event: KernelEvents::EXCEPTION, priority: -64)]
 final readonly class ProblemExceptionListener
 {
-    /** HTTP status of domain exceptions; the domain classes know nothing about HTTP. */
-    private const array DOMAIN_STATUS = [
-        TodoNotFound::class => 404,
-        TodoKeyOverflow::class => 409,
-    ];
-
-    public function toHttpException(ExceptionEvent $event): void
+    public function unwrap(ExceptionEvent $event): void
     {
         $exception = $event->getThrowable();
         // Messenger wraps exceptions thrown by handlers.
@@ -41,10 +34,9 @@ final readonly class ProblemExceptionListener
             $exception = $exception->getPrevious() ?? $exception;
         }
 
-        if (isset(self::DOMAIN_STATUS[$exception::class])) {
-            $exception = HttpException::fromStatusCode(self::DOMAIN_STATUS[$exception::class], $exception->getMessage(), $exception);
-        } elseif ($exception instanceof UniqueConstraintViolationException) {
+        if ($exception instanceof UniqueConstraintViolationException) {
             // Thrown by the flush in the doctrine_transaction middleware, after the handler, so Messenger does not wrap it.
+            // Not in framework.exceptions: its own message would show the SQL.
             $exception = new ConflictHttpException('The resource already exists.', $exception);
         }
 
