@@ -61,6 +61,8 @@ Build it against your own API, matching the prototype in `prototype/index.html`.
   `npm run lint`, `npm run format:check`, `npm run typecheck`
 - `npm start` proxies `/api` to the backend on `127.0.0.1:$BACKEND_PORT` (from `.env`, default 8080), so the
   browser calls the API on the frontend's own origin
+- `make dev` starts the backend stack and then `npm start` in the foreground: Ctrl+C stops the frontend, `make down`
+  the stack
 - End-to-end tests (Playwright) live in `tests/e2e/`: `make e2e` starts the e2e backend and runs them
 
 ## Before you submit

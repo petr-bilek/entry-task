@@ -27,7 +27,7 @@ final class ApiGuardTest extends ApiTestCase
 
     public function testOwnOriginAndNoOriginCanWrite(): void
     {
-        $this->sendJson('POST', '/api/auth/register', ['username' => 'Anette', 'password' => 'password1'], ['HTTP_ORIGIN' => 'http://localhost']);
+        $this->sendJson('POST', '/api/auth/register', ['username' => 'Anette', 'password' => 'password1', 'passwordConfirmation' => 'password1'], ['HTTP_ORIGIN' => 'http://localhost']);
         self::assertResponseStatusCodeSame(201);
 
         $this->client->restart();
@@ -79,7 +79,7 @@ final class ApiGuardTest extends ApiTestCase
 
     public function testBodyMustBeJson(): void
     {
-        $body = '{"username":"Anette","password":"password1"}';
+        $body = '{"username":"Anette","password":"password1","passwordConfirmation":"password1"}';
 
         $this->sendJson('POST', '/api/auth/register', $body, ['CONTENT_TYPE' => 'text/plain']);
         $this->assertProblem(415);

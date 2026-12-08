@@ -1,8 +1,8 @@
 import {request} from './client';
-import type {Credentials, User} from './types';
+import type {Credentials, Registration, User} from './types';
 
-export const register = (credentials: Credentials) =>
-  request<User>('/api/auth/register', {method: 'POST', body: credentials});
+export const register = (registration: Registration) =>
+  request<User>('/api/auth/register', {method: 'POST', body: registration});
 
 export const login = (credentials: Credentials) =>
   request<User>('/api/auth/login', {method: 'POST', body: credentials});

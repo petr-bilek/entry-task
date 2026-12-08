@@ -6,6 +6,8 @@ export type TodoInput = {title: string; description?: string};
 
 export type Credentials = {username: string; password: string};
 
+export type Registration = Credentials & {passwordConfirmation: string};
+
 export type Violation = {propertyPath: string; title: string};
 
 // application/problem+json; a 422 adds violations.

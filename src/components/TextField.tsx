@@ -46,9 +46,9 @@ const Input = styled.input`
   }
 `;
 
-const Hint = styled.div`
+const Hint = styled.div<{$error: boolean}>`
   margin-top: 4px;
-  color: ${colors.text.danger};
+  color: ${({$error}) => ($error ? colors.text.danger : colors.text.secondary)};
   font-size: ${fontSizes.text.xsmall};
 `;
 
@@ -56,14 +56,26 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   id: string;
   label: string;
   error?: string;
+  // The rules of the field, shown under it until an error takes their place.
+  hint?: string;
   // A textarea for a longer text (the description of a todo).
   multiline?: boolean;
   // Placed after the input inside its border (the eye of PasswordField).
   children?: ReactNode;
 };
 
-export function TextField({id, label, error, required, multiline, children, ...input}: Props) {
+export function TextField({
+  id,
+  label,
+  error,
+  hint,
+  required,
+  multiline,
+  children,
+  ...input
+}: Props) {
   const hintId = `${id}-hint`;
+  const description = error || hint;
 
   return (
     <Field>
@@ -77,12 +89,16 @@ export function TextField({id, label, error, required, multiline, children, ...i
           id={id}
           aria-required={required}
           aria-invalid={!!error}
-          aria-describedby={error ? hintId : undefined}
+          aria-describedby={description ? hintId : undefined}
           {...input}
         />
         {children}
       </Box>
-      {error && <Hint id={hintId}>{error}</Hint>}
+      {description && (
+        <Hint id={hintId} $error={!!error}>
+          {description}
+        </Hint>
+      )}
     </Field>
   );
 }

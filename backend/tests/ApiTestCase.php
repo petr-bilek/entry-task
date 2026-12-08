@@ -37,9 +37,13 @@ abstract class ApiTestCase extends WebTestCase
         return $this->client->getResponse();
     }
 
-    protected function register(string $username, string $password = 'password1'): Response
+    protected function register(string $username, string $password = 'password1', ?string $passwordConfirmation = null): Response
     {
-        return $this->sendJson('POST', '/api/auth/register', ['username' => $username, 'password' => $password]);
+        return $this->sendJson('POST', '/api/auth/register', [
+            'username' => $username,
+            'password' => $password,
+            'passwordConfirmation' => $passwordConfirmation ?? $password,
+        ]);
     }
 
     protected function login(string $username, string $password = 'password1'): Response

@@ -4,6 +4,7 @@ import {useTranslation} from 'react-i18next';
 import {Link} from 'react-router';
 import styled from 'styled-components';
 import {login, register} from '../api/auth';
+import type {Registration} from '../api/types';
 import forwardIcon from '../assets/icons/icon-forward.svg';
 import logo from '../assets/logo-wordmark.svg';
 import {Notice, useAuth} from '../auth/AuthProvider';
@@ -59,35 +60,45 @@ const Switch = styled.p`
   }
 `;
 
-const FIELDS = ['username', 'password'];
+const FIELDS = ['username', 'password', 'passwordConfirmation'];
 
 // Login and registration differ only in texts, the API call and where the link leads.
 function AuthPage({kind}: {kind: 'login' | 'register'}) {
   const {t} = useTranslation();
   const {signIn} = useAuth();
+  const registering = kind === 'register';
   const [errors, setErrors] = useState<ErrorMessages>({fields: {}});
   const form = useRef<HTMLFormElement>(null);
   const formAlert = useRef<HTMLDivElement>(null);
   const {mutate, isPending} = useMutation({
-    mutationFn: kind === 'login' ? login : register,
+    // Login trims like the prototype (the backend does not); registration leaves it to the backend.
+    mutationFn: (values: Registration) =>
+      registering
+        ? register(values)
+        : login({username: values.username.trim(), password: values.password}),
     onSuccess: signIn,
     onError: (error) => setErrors(formErrorMessages(error, FIELDS)),
   });
 
-  // Only the mandatory fields are checked here; lengths and characters are the backend's (422).
+  // Only the mandatory fields are checked here; lengths, characters and the matching confirmation are the
+  // backend's (422).
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const username = String(data.get('username'));
-    const password = String(data.get('password'));
+    const value = (name: string) => String(data.get(name) ?? '');
+    const values = {
+      username: value('username'),
+      password: value('password'),
+      passwordConfirmation: value('passwordConfirmation'),
+    };
     const fields: Record<string, Message> = {};
-    if (!username.trim()) fields.username = {key: 'form.mandatory'};
-    if (!password) fields.password = {key: 'form.mandatory'};
-    setErrors({fields});
-    // Login trims like the prototype (the backend does not); registration leaves it to the backend.
-    if (!Object.keys(fields).length) {
-      mutate({username: kind === 'login' ? username.trim() : username, password});
+    if (!values.username.trim()) fields.username = {key: 'form.mandatory'};
+    if (!values.password) fields.password = {key: 'form.mandatory'};
+    if (registering && !values.passwordConfirmation) {
+      fields.passwordConfirmation = {key: 'form.mandatory'};
     }
+    setErrors({fields});
+    if (!Object.keys(fields).length) mutate(values);
   };
 
   // The disabled button drops the focus during the request: it goes to the first field with an error, whose message
@@ -124,15 +135,27 @@ function AuthPage({kind}: {kind: 'login' | 'register'}) {
             autoComplete="username"
             required
             error={fieldError('username')}
+            hint={registering ? t('register.usernameHint') : undefined}
           />
           <PasswordField
             id="password"
             name="password"
             label={t('form.password')}
-            autoComplete={kind === 'login' ? 'current-password' : 'new-password'}
+            autoComplete={registering ? 'new-password' : 'current-password'}
             required
             error={fieldError('password')}
+            hint={registering ? t('register.passwordHint') : undefined}
           />
+          {registering && (
+            <PasswordField
+              id="passwordConfirmation"
+              name="passwordConfirmation"
+              label={t('form.passwordConfirmation')}
+              autoComplete="new-password"
+              required
+              error={fieldError('passwordConfirmation')}
+            />
+          )}
           <Button type="submit" $block disabled={isPending}>
             {t(`${kind}.submit`)}
             <Icon $src={forwardIcon} />

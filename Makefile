@@ -1,10 +1,16 @@
-.PHONY: up down clean e2e-backend e2e cs openapi test test-phpunit test-phpstan test-cs test-openapi test-frontend check
+.PHONY: up dev down clean e2e-backend e2e cs openapi test test-phpunit test-phpstan test-cs test-openapi test-frontend check
 
 # Per-checkout ports (.env.example); make e2e passes FRONTEND_E2E_PORT and BACKEND_E2E_PORT to Playwright.
 -include .env
 
 up:
 	docker compose up -d --wait
+
+# The stack, then the frontend dev server in the foreground (Vite reads FRONTEND_PORT from .env itself). Ctrl+C stops
+# only the frontend; make down stops the stack. Packages are reinstalled when the lockfile is newer than the install.
+dev: up
+	@test node_modules/.package-lock.json -nt package-lock.json || npm ci --ignore-scripts
+	npm start
 
 # The main stack plus backend-e2e. With -f, docker compose skips docker-compose.override.yml (per-checkout ports),
 # so it is listed here when present.

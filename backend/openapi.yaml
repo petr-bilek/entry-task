@@ -443,6 +443,7 @@ components:
       required:
         - username
         - password
+        - passwordConfirmation
       properties:
         username:
           description: 'Leading and trailing whitespace is trimmed before validation.'
@@ -455,6 +456,9 @@ components:
           type: string
           maxLength: 4096
           minLength: 8
+        passwordConfirmation:
+          description: 'The password typed again; must be identical to password.'
+          type: string
       type: object
   responses:
     BadRequest:

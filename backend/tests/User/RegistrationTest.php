@@ -112,13 +112,36 @@ final class RegistrationTest extends ApiTestCase
         self::assertSame(['propertyPath', 'title'], array_keys($violations[0]));
     }
 
+    public function testConfirmationMustMatchAndDoesNotEchoEitherPassword(): void
+    {
+        $this->register('Anette', 'Secret-one', 'Secret-two');
+
+        self::assertSame(['passwordConfirmation'], $this->violationPaths());
+        $content = (string) $this->client->getResponse()->getContent();
+        self::assertStringNotContainsString('Secret-one', $content);
+        self::assertStringNotContainsString('Secret-two', $content);
+        $violations = $this->body()['violations'];
+        \assert(\is_array($violations) && \is_array($violations[0]));
+        self::assertSame('The passwords do not match.', $violations[0]['title']);
+    }
+
+    public function testConfirmationIsComparedAsTyped(): void
+    {
+        $this->register('Anette', 'password1', 'password1 ');
+
+        self::assertSame(['passwordConfirmation'], $this->violationPaths());
+    }
+
     public function testMissingFieldsAndWrongTypes(): void
     {
         $this->sendJson('POST', '/api/auth/register', new \stdClass());
-        self::assertEqualsCanonicalizing(['username', 'password'], $this->violationPaths());
+        self::assertEqualsCanonicalizing(['username', 'password', 'passwordConfirmation'], $this->violationPaths());
 
-        $this->sendJson('POST', '/api/auth/register', ['username' => 5, 'password' => 'password1']);
+        $this->sendJson('POST', '/api/auth/register', ['username' => 5, 'password' => 'password1', 'passwordConfirmation' => 'password1']);
         self::assertSame(['username'], $this->violationPaths());
+
+        $this->sendJson('POST', '/api/auth/register', ['username' => 'Anette', 'password' => 'password1']);
+        self::assertSame(['passwordConfirmation'], $this->violationPaths());
     }
 
     public function testUnreadableJson(): void

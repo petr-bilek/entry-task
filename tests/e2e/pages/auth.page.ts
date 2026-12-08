@@ -10,7 +10,9 @@ export const newUsername = () => `anette-${randomUUID().slice(0, 8)}`;
 // logged in in the page, the `request` fixture (its own cookies) leaves the visitor logged out.
 export async function registerUser(request: APIRequestContext) {
   const username = newUsername();
-  const response = await request.post('/api/auth/register', {data: {username, password: PASSWORD}});
+  const response = await request.post('/api/auth/register', {
+    data: {username, password: PASSWORD, passwordConfirmation: PASSWORD},
+  });
   if (!response.ok()) throw new Error(`The test user could not be registered: ${response.status()}`);
 
   return {username, password: PASSWORD};

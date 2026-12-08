@@ -26,10 +26,16 @@ final readonly class RegisterRequest
     #[Assert\Length(max: 4096, countUnit: Assert\Length::COUNT_BYTES)]
     public string $password;
 
-    public function __construct(string $username, string $password)
+    // Own message: the default one would echo the password.
+    #[OA\Property(description: 'The password typed again; must be identical to password.')]
+    #[Assert\IdenticalTo(propertyPath: 'password', message: 'The passwords do not match.')]
+    public string $passwordConfirmation;
+
+    public function __construct(string $username, string $password, string $passwordConfirmation)
     {
         // Trimmed here because the validator runs right after deserialization; the password is kept as typed.
         $this->username = trim($username);
         $this->password = $password;
+        $this->passwordConfirmation = $passwordConfirmation;
     }
 }
