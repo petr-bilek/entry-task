@@ -27,7 +27,8 @@ const Trigger = styled.button`
 
 const List = styled.div`
   position: absolute;
-  top: 36px;
+  /* Right under the trigger, whatever the padding around it. */
+  top: calc(100% + 2px);
   right: 0;
   z-index: 5;
   min-width: 150px;

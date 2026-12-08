@@ -108,13 +108,17 @@ const Description = styled.p`
 
 const More = styled.span`
   display: flex;
-  padding: 4px 8px;
+  padding: 2px 8px;
   border-radius: ${radii.control};
   color: ${colors.text.secondary};
 
   button:hover:enabled > & {
     background: ${colors.fill.gray};
   }
+`;
+
+const Actions = styled.div`
+  flex: none;
 `;
 
 const Empty = styled.div`
@@ -129,6 +133,7 @@ const Empty = styled.div`
     display: block;
     margin-top: 8px;
     font-size: ${fontSizes.text.small};
+    font-weight: ${fontWeights.heading[1]};
   }
 
   span {
@@ -150,11 +155,14 @@ function TodoItem({todo, userId, onError}: ItemProps) {
     // Awaited: the item stays blocked until the fresh list is in.
     onSuccess: () => queryClient.invalidateQueries({queryKey: ['todos']}),
     onError: (error) => {
-      // A 401 and another user's session are AuthProvider's: it logs out or shows its own notice.
+      // A 401 and another user's session are AuthProvider's: it logs out or reloads the user and the list.
       const session =
         error instanceof ApiError &&
         (error.status === 401 || error.problem?.type === SESSION_USER_MISMATCH);
-      if (!session) onError(errorMessages(error).message);
+      if (session) return;
+      onError(errorMessages(error).message);
+      // The list may be out of date (a todo deleted meanwhile answers 404): reload it under the message.
+      return queryClient.invalidateQueries({queryKey: ['todos']});
     },
   });
   const toggle = () => mutate(() => setTodoDone(userId, todo.key, !todo.done));
@@ -174,24 +182,30 @@ function TodoItem({todo, userId, onError}: ItemProps) {
         </ItemTitle>
         {todo.description && <Description>{todo.description}</Description>}
       </Body>
-      <Menu
-        label={t('todoList.more')}
-        disabled={isPending}
-        trigger={
-          <More>
-            <Icon $src={moreIcon} />
-          </More>
-        }
-        items={[
-          {label: t(todo.done ? 'todoList.markIncomplete' : 'todoList.complete'), onSelect: toggle},
-          {label: t('todoList.edit'), onSelect: () => void navigate(`/todos/${todo.key}/edit`)},
-          {
-            label: t('todoList.delete'),
-            onSelect: () => mutate(() => deleteTodo(userId, todo.key)),
-            danger: true,
-          },
-        ]}
-      />
+      {/* A click anywhere in the open menu, its padding too, is the menu's: it must not open the detail. */}
+      <Actions onClick={(event) => event.stopPropagation()}>
+        <Menu
+          label={t('todoList.more')}
+          disabled={isPending}
+          trigger={
+            <More>
+              <Icon $src={moreIcon} />
+            </More>
+          }
+          items={[
+            {
+              label: t(todo.done ? 'todoList.markIncomplete' : 'todoList.complete'),
+              onSelect: toggle,
+            },
+            {label: t('todoList.edit'), onSelect: () => void navigate(`/todos/${todo.key}/edit`)},
+            {
+              label: t('todoList.delete'),
+              onSelect: () => mutate(() => deleteTodo(userId, todo.key)),
+              danger: true,
+            },
+          ]}
+        />
+      </Actions>
     </Item>
   );
 }

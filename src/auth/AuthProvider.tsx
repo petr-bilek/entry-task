@@ -1,5 +1,5 @@
 import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query';
-import {createContext, type ReactNode, useContext, useEffect, useState} from 'react';
+import {createContext, type ReactNode, useContext, useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import styled from 'styled-components';
 import {getMe, logout} from '../api/auth';
@@ -56,6 +56,8 @@ export function AuthProvider({children}: {children: ReactNode}) {
   const {t} = useTranslation();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<Message>();
+  // A 401 of a request that ends while the user logs out is no expired session.
+  const loggingOut = useRef(false);
   // Only the events below change me: a refetch on focus would send X-User-Id of whoever logged in in another tab.
   const me = useQuery({
     queryKey: ['me'],
@@ -79,10 +81,10 @@ export function AuthProvider({children}: {children: ReactNode}) {
       } else if (
         error.status === 401 &&
         error.path !== '/api/auth/login' &&
-        // A request still running at logout ends with a 401 too: that is no expired session.
+        // After a logout there is nothing to end, and a request still running at it ends with a 401 too.
         queryClient.getQueryData(['me'])
       ) {
-        setNotice({key: 'error.sessionExpired'});
+        if (!loggingOut.current) setNotice({key: 'error.sessionExpired'});
         setUser(queryClient, null);
       }
     };
@@ -126,10 +128,15 @@ export function AuthProvider({children}: {children: ReactNode}) {
     },
     logOut: () => {
       setNotice(undefined);
-      logout().then(
-        () => setUser(queryClient, null),
-        (error: unknown) => setNotice(errorMessages(error).message)
-      );
+      loggingOut.current = true;
+      logout()
+        .then(
+          () => setUser(queryClient, null),
+          (error: unknown) => setNotice(errorMessages(error).message)
+        )
+        .finally(() => {
+          loggingOut.current = false;
+        });
     },
   };
 
