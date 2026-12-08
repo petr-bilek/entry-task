@@ -102,13 +102,13 @@ const Toggle = styled.button`
 `;
 
 // A 401 and another user's session are AuthProvider's: it logs out or reloads the user and the todos.
-const isSessionError = (error: unknown) =>
+export const isSessionError = (error: unknown) =>
   error instanceof ApiError &&
   (error.status === 401 || error.problem?.type === SESSION_USER_MISMATCH);
 
 const todoPath = (key: string) => `/todos/${encodeURIComponent(key)}`;
 
-function Header({title, todoKey}: {title: string; todoKey?: string}) {
+export function Header({title, todoKey}: {title: string; todoKey?: string}) {
   const {t} = useTranslation();
 
   return (

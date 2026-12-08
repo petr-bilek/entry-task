@@ -6,7 +6,7 @@ import styled from 'styled-components';
 import {login, register} from '../api/auth';
 import forwardIcon from '../assets/icons/icon-forward.svg';
 import logo from '../assets/logo-wordmark.svg';
-import {useAuth} from '../auth/AuthProvider';
+import {Notice, useAuth} from '../auth/AuthProvider';
 import {Alert} from '../components/Alert';
 import {Button} from '../components/Button';
 import {Card} from '../components/Card';
@@ -64,7 +64,7 @@ const FIELDS = ['username', 'password'];
 // Login and registration differ only in texts, the API call and where the link leads.
 function AuthPage({kind}: {kind: 'login' | 'register'}) {
   const {t} = useTranslation();
-  const {notice, signIn} = useAuth();
+  const {dismissNotice, signIn} = useAuth();
   const [errors, setErrors] = useState<ErrorMessages>({fields: {}});
   const form = useRef<HTMLFormElement>(null);
   const formAlert = useRef<HTMLDivElement>(null);
@@ -107,7 +107,7 @@ function AuthPage({kind}: {kind: 'login' | 'register'}) {
     <Center>
       <title>{t(`${kind}.documentTitle`)}</title>
       <Logo src={logo} alt={t('app.title')} />
-      {notice && <Alert>{messageText(t, notice)}</Alert>}
+      <Notice />
       <Card>
         <Title>{t(`${kind}.title`)}</Title>
         <Intro>{t(`${kind}.intro`)}</Intro>
@@ -138,8 +138,12 @@ function AuthPage({kind}: {kind: 'login' | 'register'}) {
             <Icon $src={forwardIcon} />
           </Button>
         </form>
+        {/* The notice (an expired session) belongs to the page it came with, not to the other form. */}
         <Switch>
-          {t(`${kind}.switch`)} <Link to={`/${other}`}>{t(`${other}.link`)}</Link>
+          {t(`${kind}.switch`)}{' '}
+          <Link to={`/${other}`} onClick={dismissNotice}>
+            {t(`${other}.link`)}
+          </Link>
         </Switch>
       </Card>
     </Center>

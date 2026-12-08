@@ -5,6 +5,7 @@ import {GuestOnly, UserOnly} from './auth/routes';
 import {AppLayout} from './pages/AppLayout';
 import {LoginPage, RegisterPage} from './pages/AuthPage';
 import {TodoDetailPage} from './pages/TodoDetailPage';
+import {TodoFormPage} from './pages/TodoFormPage';
 import {TodoListPage} from './pages/TodoListPage';
 
 const Wrap = styled.div`
@@ -27,7 +28,10 @@ function App() {
             <Route element={<UserOnly />}>
               <Route element={<AppLayout />}>
                 <Route index element={<TodoListPage />} />
+                {/* A static segment ranks above :key, so /todos/new is no todo key. */}
+                <Route path="/todos/new" element={<TodoFormPage />} />
                 <Route path="/todos/:key" element={<TodoDetailPage />} />
+                <Route path="/todos/:key/edit" element={<TodoFormPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

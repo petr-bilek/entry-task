@@ -20,6 +20,7 @@ type Auth = {
   user: User | null;
   // A message that outlives navigation: the other user's session (409), an expired one (401) or a failed logout.
   notice: Message | undefined;
+  dismissNotice: () => void;
   signIn: (user: User) => void;
   logOut: () => void;
 };
@@ -131,6 +132,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
   const auth: Auth = {
     user: me.data ?? null,
     notice,
+    dismissNotice: () => setNotice(undefined),
     signIn: (user) => {
       setNotice(undefined);
       setUser(queryClient, user);
@@ -150,4 +152,23 @@ export function AuthProvider({children}: {children: ReactNode}) {
   };
 
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+}
+
+// The notice above a page, with a button that closes it.
+export function Notice() {
+  const {t} = useTranslation();
+  const {notice, dismissNotice} = useAuth();
+  if (!notice) return null;
+
+  return (
+    <Alert
+      action={
+        <Button $variant="ghost" onClick={dismissNotice}>
+          {t('common.dismiss')}
+        </Button>
+      }
+    >
+      {messageText(t, notice)}
+    </Alert>
+  );
 }

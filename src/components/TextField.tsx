@@ -39,6 +39,11 @@ const Input = styled.input`
   color: ${colors.text.primary};
   font: inherit;
   font-size: ${fontSizes.text.small};
+  resize: vertical;
+
+  textarea& {
+    min-height: 96px;
+  }
 `;
 
 const Hint = styled.div`
@@ -51,11 +56,13 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   id: string;
   label: string;
   error?: string;
+  // A textarea for a longer text (the description of a todo).
+  multiline?: boolean;
   // Placed after the input inside its border (the eye of PasswordField).
   children?: ReactNode;
 };
 
-export function TextField({id, label, error, required, children, ...input}: Props) {
+export function TextField({id, label, error, required, multiline, children, ...input}: Props) {
   const hintId = `${id}-hint`;
 
   return (
@@ -66,6 +73,7 @@ export function TextField({id, label, error, required, children, ...input}: Prop
       </Label>
       <Box $invalid={!!error}>
         <Input
+          as={multiline ? 'textarea' : 'input'}
           id={id}
           aria-required={required}
           aria-invalid={!!error}
