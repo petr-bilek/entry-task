@@ -23,6 +23,8 @@ final class TodoKeyCounterLockTest extends KernelTestCase
         $connection = static::getContainer()->get(Connection::class);
         // The test connection's own parameters, typed only as array<mixed> by getParams(); without DAMA's middleware.
         $other = DriverManager::getConnection($connection->getParams()); // @phpstan-ignore argument.type
+        // The cleanup fails instead of hanging if a broken nextKey() leaves the test's transaction holding a row lock.
+        $other->executeStatement("SET lock_timeout = '5s'");
         $userId = UserId::generate();
         $id = $userId->toString();
         // Committed by the other connection, which DAMA does not roll back; deleted in finally.
