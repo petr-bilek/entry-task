@@ -126,6 +126,15 @@ The frontend checks alone are `npm test`, `npm run lint`, `npm run format:check`
 - On Linux, files that the container creates in the bind-mounted `backend/vendor` and `backend/var` belong to root:
   `make clean` leaves them there and deleting them needs `sudo`.
 
+What the tests cover:
+
+- **Backend, PHPUnit** (`backend/tests`): functional tests of the success and error statuses of every endpoint, unit
+  tests of the domain (`TodoKey`, `Todo`, `User`) without the database, and `ArchitectureTest` for the layers.
+- **Frontend, Jest** (`src/utils/*.test.ts`): the pure helpers behind the pages: error messages, dates, initials and
+  the sections of the todo list.
+- **End to end, Playwright** (`tests/e2e/pages/<page>/`): what each page does, on desktop and mobile against its own
+  backend. `<page>.stories.md` lists the behaviour as numbered stories (`LOG-01`), and each test carries its story ID.
+
 ## Notes
 
 - **PostgreSQL**, because the key counter needs a row lock and an atomic first insert
