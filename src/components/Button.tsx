@@ -8,7 +8,7 @@ const variants = {
     background: ${colors.fill.brand};
     color: ${colors.text.white};
 
-    &:hover:enabled {
+    &:hover:not(:disabled) {
       background: ${colors.fill.brandHover};
     }
   `,
@@ -16,7 +16,7 @@ const variants = {
     background: ${colors.fill.gray};
     color: ${colors.text.primary};
 
-    &:hover:enabled {
+    &:hover:not(:disabled) {
       background: ${colors.fill.grayHover};
     }
   `,
@@ -24,12 +24,13 @@ const variants = {
     background: ${colors.fill.gray};
     color: ${colors.text.danger};
 
-    &:hover:enabled {
+    &:hover:not(:disabled) {
       background: ${colors.fill.grayHover};
     }
   `,
 };
 
+// Also a link (as={Link}): hence :not(:disabled), which a link matches and :enabled does not.
 export const Button = styled.button<{$variant?: Variant; $block?: boolean}>`
   display: inline-flex;
   gap: 8px;

@@ -105,6 +105,7 @@ function AuthPage({kind}: {kind: 'login' | 'register'}) {
 
   return (
     <Center>
+      <title>{t(`${kind}.documentTitle`)}</title>
       <Logo src={logo} alt={t('app.title')} />
       {notice && <Alert>{messageText(t, notice)}</Alert>}
       <Card>

@@ -18,6 +18,11 @@ const Trigger = styled.button`
   color: inherit;
   font: inherit;
   cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
 `;
 
 const List = styled.div`
@@ -55,7 +60,15 @@ export type MenuItem = {label: string; onSelect: () => void; danger?: boolean};
 
 // A disclosure: a button that shows a list of action buttons under it (no menu roles, so no arrow keys expected; Tab
 // reaches the actions). A click outside, Escape or Tab to another element closes it.
-export function Menu({trigger, items}: {trigger: ReactNode; items: MenuItem[]}) {
+type Props = {
+  trigger: ReactNode;
+  items: MenuItem[];
+  // The trigger's accessible name when it shows only an icon.
+  label?: string;
+  disabled?: boolean;
+};
+
+export function Menu({trigger, items, label, disabled}: Props) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -91,6 +104,8 @@ export function Menu({trigger, items}: {trigger: ReactNode; items: MenuItem[]}) 
       <Trigger
         ref={triggerButton}
         type="button"
+        aria-label={label}
+        disabled={disabled}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(!open)}

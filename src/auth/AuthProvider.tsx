@@ -17,7 +17,7 @@ import {
 
 type Auth = {
   user: User | null;
-  // A message that outlives navigation: the other user's session (409) or a failed logout.
+  // A message that outlives navigation: the other user's session (409), an expired one (401) or a failed logout.
   notice: Message | undefined;
   signIn: (user: User) => void;
   logOut: () => void;
@@ -76,7 +76,13 @@ export function AuthProvider({children}: {children: ReactNode}) {
           .refetchQueries({queryKey: ['me']}, {throwOnError: true})
           .catch((refetchError: unknown) => setNotice(errorMessages(refetchError).message))
           .finally(() => queryClient.removeQueries({queryKey: ['todos']}));
-      } else if (error.status === 401 && error.path !== '/api/auth/login') {
+      } else if (
+        error.status === 401 &&
+        error.path !== '/api/auth/login' &&
+        // A request still running at logout ends with a 401 too: that is no expired session.
+        queryClient.getQueryData(['me'])
+      ) {
+        setNotice({key: 'error.sessionExpired'});
         setUser(queryClient, null);
       }
     };
