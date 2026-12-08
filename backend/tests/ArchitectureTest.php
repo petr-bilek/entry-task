@@ -63,18 +63,61 @@ final class ArchitectureTest extends TestCase
         foreach (array_keys(iterator_to_array($files)) as $path) {
             \assert(\is_string($path));
             $file = substr($path, \strlen($src));
-            $parts = explode('/', $file);
-            if (\count($parts) < 3) {
-                continue; // Kernel.php
+            if ('Kernel.php' === $file) {
+                continue;
             }
+            $parts = explode('/', $file);
+            self::assertGreaterThanOrEqual(3, \count($parts), "$file: not inside a layer of a module");
             [$module, $layer] = $parts;
             self::assertArrayHasKey($module, self::MODULES, "$file: unknown module");
             self::assertArrayHasKey($layer, self::LAYERS, "$file: unknown layer");
 
-            preg_match_all('/^use (App\\\\[\w\\\\]+);/m', (string) file_get_contents($path), $uses);
-            foreach ($uses[1] as $class) {
+            foreach (self::usedClasses((string) file_get_contents($path)) as $class) {
                 yield [$file, $module, $layer, $class];
             }
         }
+    }
+
+    public function testReadsEveryFormOfUseStatement(): void
+    {
+        $code = <<<'PHP'
+            use App\Todo\Domain\Todo;
+            use App\Todo\Infrastructure\DoctrineTodoRepository as Repository;
+            use App\User\Domain\{User, UserRepository as Users};
+            use Symfony\Component\Uid\Uuid;
+            PHP;
+
+        self::assertSame([
+            'App\Todo\Domain\Todo',
+            'App\Todo\Infrastructure\DoctrineTodoRepository',
+            'App\User\Domain\User',
+            'App\User\Domain\UserRepository',
+        ], self::usedClasses($code));
+    }
+
+    /**
+     * The App classes a file imports: plain, aliased (as) and grouped ({A, B}) use statements.
+     *
+     * @return list<string>
+     */
+    private static function usedClasses(string $code): array
+    {
+        preg_match_all('/^\s*use (App\\\\[\w\\\\]*?)(?:\\\\\{([^}]*)\})?(?:\s+as\s+\w+)?;/m', $code, $uses, \PREG_SET_ORDER);
+
+        $classes = [];
+        foreach ($uses as $use) {
+            if (!isset($use[2])) {
+                $classes[] = $use[1];
+                continue;
+            }
+            foreach (explode(',', $use[2]) as $member) {
+                $name = trim((string) preg_replace('/\s+as\s+\w+$/', '', trim($member)));
+                if ('' !== $name) {
+                    $classes[] = $use[1].'\\'.$name;
+                }
+            }
+        }
+
+        return $classes;
     }
 }
