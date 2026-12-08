@@ -9,12 +9,14 @@ use App\Shared\Domain\UserId;
 use App\User\Application\GetCurrentUser;
 use App\User\Application\UserDto;
 use Nelmio\ApiDocBundle\Attribute\Model;
+use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[AsController]
+#[Security(name: 'session')]
 final readonly class MeController
 {
     public function __construct(private QueryBus $queryBus)

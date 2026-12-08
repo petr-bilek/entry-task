@@ -29,6 +29,9 @@ paths:
           $ref: '#/components/responses/SessionUserMismatch'
         '401':
           $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          session: []
     post:
       operationId: post_api_todos_create
       parameters:
@@ -75,10 +78,20 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '401':
           $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          session: []
   '/api/todos/{key}':
     get:
       operationId: get_api_todos_show
       parameters:
+        -
+          name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Z]{1,10}[0-9]{1,9}$'
         -
           name: X-User-Id
           in: header
@@ -87,13 +100,6 @@ paths:
           schema:
             type: string
             format: uuid
-        -
-          name: key
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '[A-Z]{1,10}[0-9]{1,9}'
       responses:
         '200':
           description: 'The todo.'
@@ -107,9 +113,19 @@ paths:
           $ref: '#/components/responses/SessionUserMismatch'
         '401':
           $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          session: []
     put:
       operationId: put_api_todos_update
       parameters:
+        -
+          name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Z]{1,10}[0-9]{1,9}$'
         -
           name: X-User-Id
           in: header
@@ -118,13 +134,6 @@ paths:
           schema:
             type: string
             format: uuid
-        -
-          name: key
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '[A-Z]{1,10}[0-9]{1,9}'
       requestBody:
         required: true
         content:
@@ -152,9 +161,19 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '401':
           $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          session: []
     delete:
       operationId: delete_api_todos_delete
       parameters:
+        -
+          name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Z]{1,10}[0-9]{1,9}$'
         -
           name: X-User-Id
           in: header
@@ -163,13 +182,6 @@ paths:
           schema:
             type: string
             format: uuid
-        -
-          name: key
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '[A-Z]{1,10}[0-9]{1,9}'
       responses:
         '204':
           description: 'The todo is deleted.'
@@ -183,10 +195,20 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '401':
           $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          session: []
   '/api/todos/{key}/complete':
     post:
       operationId: post_api_todos_complete
       parameters:
+        -
+          name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Z]{1,10}[0-9]{1,9}$'
         -
           name: X-User-Id
           in: header
@@ -195,13 +217,6 @@ paths:
           schema:
             type: string
             format: uuid
-        -
-          name: key
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '[A-Z]{1,10}[0-9]{1,9}'
       responses:
         '200':
           description: 'The todo, done; also when it already was.'
@@ -219,10 +234,20 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '401':
           $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          session: []
   '/api/todos/{key}/incomplete':
     post:
       operationId: post_api_todos_incomplete
       parameters:
+        -
+          name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Z]{1,10}[0-9]{1,9}$'
         -
           name: X-User-Id
           in: header
@@ -231,13 +256,6 @@ paths:
           schema:
             type: string
             format: uuid
-        -
-          name: key
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '[A-Z]{1,10}[0-9]{1,9}'
       responses:
         '200':
           description: 'The todo, not done; also when it already was not.'
@@ -255,6 +273,9 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '401':
           $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          session: []
   /api/auth/login:
     post:
       operationId: post_api_auth_login
@@ -323,6 +344,9 @@ paths:
                 $ref: '#/components/schemas/User'
         '401':
           $ref: '#/components/responses/Unauthorized'
+      security:
+        -
+          session: []
   /api/auth/register:
     post:
       operationId: post_api_auth_register
@@ -509,4 +533,10 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ValidationProblem'
+  securitySchemes:
+    session:
+      type: apiKey
+      description: 'The session cookie set by register and login. Its name is COMPOSE_PROJECT_NAME followed by _dev (_e2e on the e2e backend).'
+      name: zentask-cqrs_dev
+      in: cookie
 

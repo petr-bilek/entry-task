@@ -16,6 +16,7 @@ use App\Todo\Application\Query\ListTodos;
 use App\Todo\Application\TodoDto;
 use App\Todo\Domain\TodoKey;
 use Nelmio\ApiDocBundle\Attribute\Model;
+use Nelmio\ApiDocBundle\Attribute\Security;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -40,9 +41,12 @@ use Symfony\Component\Uid\Uuid;
     schema: new OA\Schema(type: 'string', format: 'uuid'),
 )]
 #[OA\Response(response: 401, ref: '#/components/responses/Unauthorized')]
+#[Security(name: 'session')]
 final readonly class TodoController
 {
     private const string KEY = '/{key<'.TodoKey::PATTERN.'>}';
+    // The route requirement must not be anchored, an OpenAPI pattern must: unanchored it matches any text containing a key.
+    private const string KEY_SCHEMA = '^'.TodoKey::PATTERN.'$';
 
     public function __construct(private MessageBusInterface $commandBus, private QueryBus $queryBus)
     {
@@ -71,7 +75,7 @@ final readonly class TodoController
     #[Route('', name: 'create', methods: ['POST'])]
     public function create(UserId $userId, #[MapRequestPayload(acceptFormat: 'json')] TodoRequest $request): JsonResponse
     {
-        // UUID v7 orders the list by creation; the key is made inside the command, so the todo is read by id.
+        // The key is made inside the command, so the todo is read by its id.
         $id = Uuid::v7()->toRfc4122();
         $this->commandBus->dispatch(new CreateTodo($id, $userId, $request->title, $request->description));
         $todo = $this->queryBus->ask(new GetTodoById($userId, $id));
@@ -82,6 +86,7 @@ final readonly class TodoController
     #[OA\Response(response: 200, description: 'The todo.', content: new Model(type: TodoDto::class))]
     #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
     #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
+    #[OA\PathParameter(name: 'key', schema: new OA\Schema(type: 'string', pattern: self::KEY_SCHEMA))]
     #[Route(self::KEY, name: 'show', methods: ['GET'])]
     public function show(UserId $userId, string $key): JsonResponse
     {
@@ -95,6 +100,7 @@ final readonly class TodoController
     #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
     #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
     #[OA\Response(response: 422, ref: '#/components/responses/ValidationFailed')]
+    #[OA\PathParameter(name: 'key', schema: new OA\Schema(type: 'string', pattern: self::KEY_SCHEMA))]
     #[Route(self::KEY, name: 'update', methods: ['PUT'])]
     public function update(UserId $userId, string $key, #[MapRequestPayload(acceptFormat: 'json')] TodoRequest $request): JsonResponse
     {
@@ -108,6 +114,7 @@ final readonly class TodoController
     #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
     #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
     #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
+    #[OA\PathParameter(name: 'key', schema: new OA\Schema(type: 'string', pattern: self::KEY_SCHEMA))]
     #[Route(self::KEY, name: 'delete', methods: ['DELETE'])]
     public function delete(UserId $userId, string $key): Response
     {
@@ -121,6 +128,7 @@ final readonly class TodoController
     #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
     #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
     #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
+    #[OA\PathParameter(name: 'key', schema: new OA\Schema(type: 'string', pattern: self::KEY_SCHEMA))]
     #[Route(self::KEY.'/complete', name: 'complete', methods: ['POST'])]
     public function complete(UserId $userId, string $key): JsonResponse
     {
@@ -132,6 +140,7 @@ final readonly class TodoController
     #[OA\Response(response: 404, ref: '#/components/responses/NotFound')]
     #[OA\Response(response: 409, ref: '#/components/responses/SessionUserMismatch')]
     #[OA\Response(response: 415, ref: '#/components/responses/UnsupportedMediaType')]
+    #[OA\PathParameter(name: 'key', schema: new OA\Schema(type: 'string', pattern: self::KEY_SCHEMA))]
     #[Route(self::KEY.'/incomplete', name: 'incomplete', methods: ['POST'])]
     public function incomplete(UserId $userId, string $key): JsonResponse
     {

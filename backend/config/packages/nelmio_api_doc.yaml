@@ -6,6 +6,13 @@ nelmio_api_doc:
             description: The API authenticates with a session cookie and returns every error as application/problem+json (RFC 9457).
         # Errors are built by App\Shared\UI\Http\Problem, which has no properties to describe, so their shape is here.
         components:
+            securitySchemes:
+                # Operations that need it say so with #[Security(name: 'session')].
+                session:
+                    type: apiKey
+                    in: cookie
+                    name: zentask-cqrs_dev
+                    description: The session cookie set by register and login. Its name is COMPOSE_PROJECT_NAME followed by _dev (_e2e on the e2e backend).
             schemas:
                 Problem:
                     type: object
