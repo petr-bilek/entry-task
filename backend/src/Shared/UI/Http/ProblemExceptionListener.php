@@ -7,9 +7,10 @@ namespace App\Shared\UI\Http;
 use App\Todo\Domain\TodoKeyOverflow;
 use App\Todo\Domain\TodoNotFound;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
@@ -18,8 +19,11 @@ use Symfony\Component\Validator\Exception\ValidationFailedException;
 /**
  * Renders every error as application/problem+json, whatever the Accept header says; the backend serves only the API.
  *
- * Runs after the error logger (priority 0) and before Symfony's error renderer (priority -128).
+ * Two steps around Symfony's ErrorListener, which logs at priority 0 and renders at -128: toHttpException() runs
+ * before the log, so a missing todo is logged as a client error and not as a critical one; __invoke() renders the
+ * response before Symfony's error page.
  */
+#[AsEventListener(event: KernelEvents::EXCEPTION, method: 'toHttpException', priority: 1)]
 #[AsEventListener(event: KernelEvents::EXCEPTION, priority: -64)]
 final readonly class ProblemExceptionListener
 {
@@ -29,11 +33,7 @@ final readonly class ProblemExceptionListener
         TodoKeyOverflow::class => 409,
     ];
 
-    public function __construct(#[Autowire('%kernel.debug%')] private bool $debug)
-    {
-    }
-
-    public function __invoke(ExceptionEvent $event): void
+    public function toHttpException(ExceptionEvent $event): void
     {
         $exception = $event->getThrowable();
         // Messenger wraps exceptions thrown by handlers.
@@ -41,17 +41,29 @@ final readonly class ProblemExceptionListener
             $exception = $exception->getPrevious() ?? $exception;
         }
 
+        if (isset(self::DOMAIN_STATUS[$exception::class])) {
+            $exception = HttpException::fromStatusCode(self::DOMAIN_STATUS[$exception::class], $exception->getMessage(), $exception);
+        } elseif ($exception instanceof UniqueConstraintViolationException) {
+            // Thrown by the flush in the doctrine_transaction middleware, after the handler, so Messenger does not wrap it.
+            $exception = new ConflictHttpException('The resource already exists.', $exception);
+        }
+
+        $event->setThrowable($exception);
+    }
+
+    /**
+     * Anything that is not an HTTP exception by now is a bug: 500 without the message, which stays in the log.
+     */
+    public function __invoke(ExceptionEvent $event): void
+    {
+        $exception = $event->getThrowable();
+
         if ($exception instanceof HttpExceptionInterface) {
             $previous = $exception->getPrevious();
             $body = $previous instanceof ValidationFailedException ? self::validationProblem($previous) : [];
             $response = Problem::response($exception->getStatusCode(), $exception->getMessage(), $body, $exception->getHeaders());
-        } elseif (isset(self::DOMAIN_STATUS[$exception::class])) {
-            $response = Problem::response(self::DOMAIN_STATUS[$exception::class], $exception->getMessage());
-        } elseif ($exception instanceof UniqueConstraintViolationException) {
-            // Thrown by the flush in the doctrine_transaction middleware, after the handler, so Messenger does not wrap it.
-            $response = Problem::response(409, 'The resource already exists.');
         } else {
-            $response = Problem::response(500, $this->debug ? $exception->getMessage() : null);
+            $response = Problem::response(500);
         }
 
         $event->setResponse($response);
