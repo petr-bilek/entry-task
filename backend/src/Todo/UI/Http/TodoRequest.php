@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Todo\UI\Http;
 
+use App\Todo\Domain\Todo;
 use OpenApi\Attributes as OA;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * The body of creating and updating a todo.
+ * The body of creating and updating a todo. Todo checks the same rules again; here each broken rule is reported with
+ * its field.
  */
 final readonly class TodoRequest
 {
@@ -19,12 +21,12 @@ final readonly class TodoRequest
 
     #[OA\Property(description: 'Leading and trailing whitespace is trimmed before validation.')]
     #[Assert\NotBlank]
-    #[Assert\Length(max: 255)]
+    #[Assert\Length(max: Todo::TITLE_MAX_LENGTH)]
     #[Assert\Regex(self::NO_NUL, htmlPattern: self::NO_NUL_SCHEMA)]
     public string $title;
 
     #[OA\Property(description: 'Leading and trailing whitespace is trimmed before validation; null or missing means empty.')]
-    #[Assert\Length(max: 10000)]
+    #[Assert\Length(max: Todo::DESCRIPTION_MAX_LENGTH)]
     #[Assert\Regex(self::NO_NUL, htmlPattern: self::NO_NUL_SCHEMA)]
     public string $description;
 

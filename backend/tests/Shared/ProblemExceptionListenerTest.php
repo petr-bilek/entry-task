@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Shared;
 
+use App\Todo\Domain\InvalidTodo;
 use App\Todo\Domain\TodoKeyOverflow;
 use App\Todo\Domain\TodoNotFound;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,6 +16,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Messenger\Envelope;
@@ -40,6 +42,7 @@ final class ProblemExceptionListenerTest extends KernelTestCase
     {
         yield 'missing todo' => [TodoNotFound::withKey('ZEN00001'), NotFoundHttpException::class, 404];
         yield 'no keys left' => [new TodoKeyOverflow('No todo keys are left.'), ConflictHttpException::class, 409];
+        yield 'invalid todo' => [new InvalidTodo('The title must not be blank.'), UnprocessableEntityHttpException::class, 422];
     }
 
     /**

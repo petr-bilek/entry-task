@@ -23,6 +23,7 @@ framework:
     exceptions:
         App\Todo\Domain\TodoNotFound: { status_code: 404, log_level: info }
         App\Todo\Domain\TodoKeyOverflow: { status_code: 409, log_level: warning }
+        App\Todo\Domain\InvalidTodo: { status_code: 422, log_level: warning }
 
     #esi: true
     #fragments: true

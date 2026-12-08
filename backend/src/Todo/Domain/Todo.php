@@ -18,6 +18,10 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(columns: ['user_id', 'number'])]
 class Todo
 {
+    /** Characters, like mb_strlen() and the validator count them. */
+    public const int TITLE_MAX_LENGTH = 255;
+    public const int DESCRIPTION_MAX_LENGTH = 10000;
+
     #[ORM\Id]
     #[ORM\Column(type: 'uuid')]
     private Uuid $id;
@@ -33,7 +37,7 @@ class Todo
     #[ORM\Column]
     private int $number;
 
-    #[ORM\Column(length: 255)]
+    #[ORM\Column(length: self::TITLE_MAX_LENGTH)]
     private string $title;
 
     #[ORM\Column(type: Types::TEXT)]
@@ -45,8 +49,12 @@ class Todo
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
+    /**
+     * @throws InvalidTodo
+     */
     public function __construct(string $id, User $user, TodoKey $key, string $title, string $description)
     {
+        self::check($title, $description);
         $this->id = Uuid::fromString($id);
         $this->user = $user;
         $this->key = $key->value;
@@ -56,8 +64,12 @@ class Todo
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    /**
+     * @throws InvalidTodo
+     */
     public function update(string $title, string $description): void
     {
+        self::check($title, $description);
         $this->title = $title;
         $this->description = $description;
     }
@@ -65,5 +77,22 @@ class Todo
     public function setDone(bool $done): void
     {
         $this->done = $done;
+    }
+
+    /**
+     * @throws InvalidTodo
+     */
+    private static function check(string $title, string $description): void
+    {
+        if ('' === mb_trim($title)) {
+            throw new InvalidTodo('The title must not be blank.');
+        }
+        if (mb_strlen($title) > self::TITLE_MAX_LENGTH || mb_strlen($description) > self::DESCRIPTION_MAX_LENGTH) {
+            throw new InvalidTodo(\sprintf('The title may have at most %d characters and the description %d.', self::TITLE_MAX_LENGTH, self::DESCRIPTION_MAX_LENGTH));
+        }
+        // PostgreSQL text cannot hold NUL: the driver would cut the value there and save the rest.
+        if (str_contains($title.$description, "\0")) {
+            throw new InvalidTodo('The title and the description must not contain a NUL character.');
+        }
     }
 }
