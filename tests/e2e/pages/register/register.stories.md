@@ -10,7 +10,7 @@ Inputs: the session cookie (read through `GET /api/me` once on start); the URL p
 Backend: username and password rules (3–50 characters of `A-Za-z0-9._-`, trimmed; password at least 8 characters;
 taken regardless of case; the confirmation identical to the password as typed, without echoing either) are covered by
 `backend/tests/User/RegistrationTest.php`. The form is the same component as on the Login page: mandatory fields, the
-eye (LOG-05; "Confirm password" has its own, the same component), the disabled button, Enter, a new attempt replacing the old message and a
+eye (LOG-05; the own eye of "Confirm password" is REG-16), the disabled button, Enter, a new attempt replacing the old message and a
 server error are the Login page's stories (LOG-02, LOG-03, LOG-05, LOG-12, LOG-13, LOG-17, LOG-21). The rules under the
 fields and "Confirm password" are on the Register page only.
 
@@ -132,3 +132,11 @@ fields and "Confirm password" are on the Register page only.
 - Given "This value is too short. It should have 3 characters or more." is shown at "Username" on the Register page
 - When the visitor changes the username to a valid one, empties "Confirm password" and clicks "Register"
 - Then "3–50 characters: letters, digits, dots, underscores and hyphens." is shown under "Username" again
+
+## REG-16 · The eye at "Confirm password" shows and hides only that password
+
+- Who: visitor · Display: both · Status: test
+- Given the visitor is on the Register page and has typed a password in "Password" and another in "Confirm password"
+- When they click "Show password" at "Confirm password"
+- Then "Confirm password" shows its password, the button reads "Hide password" and "Password" stays hidden
+- And a second click hides the password in "Confirm password" again

@@ -237,4 +237,31 @@ test('the rule comes back under "Username" once its error is gone', {tag: ['@REG
   await expect(authForm(page).username).toHaveAccessibleDescription(USERNAME_RULE);
   await expect(page.getByText(USERNAME_RULE)).toBeVisible();
   await expect(page.getByText(USERNAME_SHORT)).toBeHidden();
+  const fieldBox = await authForm(page).username.boundingBox();
+  const ruleBox = await page.getByText(USERNAME_RULE).boundingBox();
+  expect(ruleBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
+});
+
+test('the eye at "Confirm password" shows and hides only that password', {tag: ['@REG-16']}, async ({
+  page,
+}) => {
+  await openRegister(page);
+  const {password} = authForm(page);
+  await password.fill(PASSWORD);
+  await confirmation(page).fill(`${PASSWORD}-x`);
+  // Both eyes are named "Show password": the one of "Confirm password" is the button next to its input (XPath: the
+  // field has no container with a role to scope by).
+  const eye = (name: string) => confirmation(page).locator('xpath=..').getByRole('button', {name});
+
+  await eye('Show password').click();
+
+  await expect(confirmation(page)).toHaveAttribute('type', 'text');
+  await expect(confirmation(page)).toHaveValue(`${PASSWORD}-x`);
+  await expect(eye('Hide password')).toBeVisible();
+  await expect(password).toHaveAttribute('type', 'password');
+
+  await eye('Hide password').click();
+
+  await expect(confirmation(page)).toHaveAttribute('type', 'password');
+  await expect(eye('Show password')).toBeVisible();
 });
