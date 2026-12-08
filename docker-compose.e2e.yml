@@ -10,9 +10,10 @@ services:
             DATABASE_URL: 'postgresql://zentask:!ChangeMe!@database:5432/zentask_e2e?serverVersion=19&charset=utf8'
             SESSION_NAME: '${COMPOSE_PROJECT_NAME}_e2e'
             SESSION_SAVE_PATH: /app/var/sessions/e2e
-            # Own cache (compiled container and cache.app with the login throttling counters), so failed logins in the
-            # e2e tests do not lock out the same username on backend.
+            # Own compiled container, and own cache.app (it lives in the share dir) with the login throttling counters,
+            # so failed logins in the e2e tests do not lock out the same username on backend.
             APP_CACHE_DIR: /app/var/cache-e2e
+            APP_SHARE_DIR: /app/var/share-e2e
         ports:
             - '127.0.0.1:${BACKEND_E2E_PORT:-8280}:80'
         volumes:
