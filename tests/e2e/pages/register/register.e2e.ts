@@ -8,10 +8,23 @@ async function openRegister(page: Page) {
   await expect(registerButton(page)).toBeVisible();
 }
 
-async function register(page: Page, username: string, password: string) {
+// "Confirm password" exact: "Password" is a part of its name too. Not in auth.page.ts: only this page has it.
+const confirmation = (page: Page) =>
+  page.getByRole('textbox', {name: 'Confirm password', exact: true});
+
+const MANDATORY = 'The field is mandatory';
+const USERNAME_RULE = '3–50 characters: letters, digits, dots, underscores and hyphens.';
+const PASSWORD_RULE = 'At least 8 characters.';
+const USERNAME_SHORT = 'This value is too short. It should have 3 characters or more.';
+const PASSWORD_SHORT = 'This value is too short. It should have 8 characters or more.';
+const MISMATCH = 'The passwords do not match.';
+
+// The confirmation is the same password unless a test says otherwise.
+async function register(page: Page, username: string, password: string, repeated = password) {
   const form = authForm(page);
   await form.username.fill(username);
   await form.password.fill(password);
+  await confirmation(page).fill(repeated);
   await registerButton(page).click();
 }
 
@@ -51,12 +64,9 @@ test('a too short username shows the rule at "Username"', {tag: ['@REG-03']}, as
 
   await register(page, 'ab', PASSWORD);
 
-  await expect(authForm(page).username).toHaveAccessibleDescription(
-    'This value is too short. It should have 3 characters or more.'
-  );
-  await expect(
-    page.getByText('This value is too short. It should have 3 characters or more.')
-  ).toBeVisible();
+  await expect(authForm(page).username).toHaveAccessibleDescription(USERNAME_SHORT);
+  await expect(page.getByText(USERNAME_SHORT)).toBeVisible();
+  await expect(page.getByText(USERNAME_RULE)).toBeHidden();
   await expect(page).toHaveURL('/register');
 });
 
@@ -75,12 +85,9 @@ test('a too short password shows the rule at "Password"', {tag: ['@REG-05']}, as
   await register(page, newUsername(), 'short');
 
   const {password} = authForm(page);
-  await expect(password).toHaveAccessibleDescription(
-    'This value is too short. It should have 8 characters or more.'
-  );
-  await expect(
-    page.getByText('This value is too short. It should have 8 characters or more.')
-  ).toBeVisible();
+  await expect(password).toHaveAccessibleDescription(PASSWORD_SHORT);
+  await expect(page.getByText(PASSWORD_SHORT)).toBeVisible();
+  await expect(page.getByText(PASSWORD_RULE)).toBeHidden();
   await expect(password).toBeFocused();
 });
 
@@ -129,5 +136,105 @@ test('the password field asks the browser for a new password', {tag: ['@REG-08']
 
   const form = authForm(page);
   await expect(form.password).toHaveAttribute('autocomplete', 'new-password');
+  await expect(confirmation(page)).toHaveAttribute('autocomplete', 'new-password');
   await expect(form.username).toHaveAttribute('autocomplete', 'username');
+});
+
+// REG-09 is `elsewhere` (backend/tests/User/RegistrationTest.php).
+
+test('the tab title names the Register page', {tag: ['@REG-10']}, async ({page}) => {
+  await page.goto('/register');
+
+  await expect(page).toHaveTitle('Register - Zentask');
+});
+
+test('the rules are shown under "Username" and "Password" before the first attempt', {
+  tag: ['@REG-11'],
+}, async ({page}) => {
+  await openRegister(page);
+
+  const form = authForm(page);
+  await expect(form.username).toHaveAccessibleDescription(USERNAME_RULE);
+  await expect(page.getByText(USERNAME_RULE)).toBeVisible();
+  await expect(form.password).toHaveAccessibleDescription(PASSWORD_RULE);
+  await expect(page.getByText(PASSWORD_RULE)).toBeVisible();
+  await expect(confirmation(page)).toHaveAccessibleDescription('');
+  await expect(confirmation(page)).not.toHaveAttribute('aria-describedby');
+  // Under the fields, not above them.
+  for (const [field, rule] of [
+    [form.username, USERNAME_RULE],
+    [form.password, PASSWORD_RULE],
+  ] as const) {
+    const fieldBox = await field.boundingBox();
+    const ruleBox = await page.getByText(rule).boundingBox();
+    expect(ruleBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
+  }
+  // No other text in the form, so nothing under "Confirm password" (a <form> has no role without a name: by tag).
+  await expect(page.locator('form')).toHaveText(
+    `* Username${USERNAME_RULE}* Password${PASSWORD_RULE}* Confirm passwordRegister`
+  );
+});
+
+test('a different password in "Confirm password" shows "The passwords do not match."', {
+  tag: ['@REG-12'],
+}, async ({page}) => {
+  await openRegister(page);
+
+  await register(page, newUsername(), PASSWORD, `${PASSWORD}-x`);
+
+  await expect(confirmation(page)).toHaveAccessibleDescription(MISMATCH);
+  await expect(page.getByText(MISMATCH)).toBeVisible();
+  await expect(confirmation(page)).toBeFocused();
+  await expect(page).toHaveURL('/register');
+});
+
+test('an empty "Confirm password" shows "The field is mandatory" without a request', {
+  tag: ['@REG-13'],
+}, async ({page}) => {
+  let requests = 0;
+  // Aborted: a test of "no request" needs no answer, and the server never gets a made-up one.
+  await page.route('**/api/auth/register', (route) => {
+    requests += 1;
+    return route.abort();
+  });
+  await openRegister(page);
+
+  await register(page, newUsername(), PASSWORD, '');
+
+  await expect(confirmation(page)).toHaveAccessibleDescription(MANDATORY);
+  await expect(page.getByText(MANDATORY)).toBeVisible();
+  await expect(confirmation(page)).toBeFocused();
+  expect(requests).toBe(0);
+  await expect(page).toHaveURL('/register');
+});
+
+test('both password errors are shown at once and the focus is in "Password"', {
+  tag: ['@REG-14'],
+}, async ({page}) => {
+  await openRegister(page);
+
+  await register(page, newUsername(), 'short', 'shorx');
+
+  await expect(authForm(page).password).toHaveAccessibleDescription(PASSWORD_SHORT);
+  await expect(page.getByText(PASSWORD_SHORT)).toBeVisible();
+  await expect(confirmation(page)).toHaveAccessibleDescription(MISMATCH);
+  await expect(page.getByText(MISMATCH)).toBeVisible();
+  await expect(authForm(page).password).toBeFocused();
+});
+
+test('the rule comes back under "Username" once its error is gone', {tag: ['@REG-15']}, async ({
+  page,
+}) => {
+  await openRegister(page);
+  await register(page, 'ab', PASSWORD);
+  await expect(authForm(page).username).toHaveAccessibleDescription(USERNAME_SHORT);
+  await expect(page.getByText(USERNAME_RULE)).toBeHidden();
+
+  await authForm(page).username.fill(newUsername());
+  await confirmation(page).clear();
+  await registerButton(page).click();
+
+  await expect(authForm(page).username).toHaveAccessibleDescription(USERNAME_RULE);
+  await expect(page.getByText(USERNAME_RULE)).toBeVisible();
+  await expect(page.getByText(USERNAME_SHORT)).toBeHidden();
 });
