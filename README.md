@@ -93,6 +93,12 @@ The frontend checks alone are `npm test`, `npm run lint`, `npm run format:check`
   (`INSERT … ON CONFLICT DO NOTHING`). A user's row in `todo_key_counter` is created with their first todo and
   locked (`SELECT … FOR UPDATE`) in the transaction that creates each todo, so keys are sequential per user and a
   deleted todo's key is never handed out again.
+- **Rate limits are local-only:** login uses Symfony's `login_throttling`: 5 failed attempts per minute per username
+  and IP, and 25 per IP across all usernames. Every request reaches the backend from the same address (the Docker
+  gateway, also through the Vite proxy), so the per-IP limit is one bucket for everybody: about 25 failed logins in a
+  minute block every login for the rest of that minute. Registration has no limit, because a per-IP limit would be the
+  same shared bucket and the end-to-end tests register a user in almost every test. That is acceptable while the backend
+  listens only on `127.0.0.1`; a deployment behind a proxy needs `trusted_proxies` and a limiter on registration.
 - **No Chakra UI:** an HTML comment in `prototype/index.html` asks for Chakra UI. I followed this README ("wire them
   into any styling solution you like"): the styled-components of each component import `src/theme/tokens.ts` directly,
   without a UI framework.
