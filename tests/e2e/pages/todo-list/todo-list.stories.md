@@ -16,7 +16,8 @@ user's todo by its key by `backend/tests/Todo/TodoIsolationTest.php` (that the n
 previous user's todos is LIST-12); complete, incomplete and delete by `TodoTest.php`.
 The ways out of the page are the stories of the pages they open: a click on a todo (todo detail, B4), "Edit" and
 "Add task" (todo form, B5); the focus order from the top bar to "Add task" is LOG-23. The message about another
-user's session in another tab is a story of the todo pages (B5).
+user's session in another tab is shown by the app on any page; on the list it is LIST-20 and LIST-21, on the todo
+pages DET-22 and FORM-10.
 
 ## LIST-01 · A new user sees the greeting, today's date and the empty list
 
@@ -182,3 +183,23 @@ user's session in another tab is a story of the todo pages (B5).
 - When they click the circle of "Buy milk", then "Log out" in the menu under their username, and the action answers
   401 before the logout finishes
 - Then the Login page "/login" opens with no message
+
+## LIST-20 · An action in a tab of the previous user changes nothing and leads to the current user's list
+
+- Who: user · Display: desktop · Status: test
+- Given user A has a todo "Buy milk" ("ZEN00001") on "/" in one tab, and user B has a todo "Call Anna" ("ZEN00001")
+- When in a second tab of the same browser A logs out and B logs in, and in the first tab they click the circle of
+  "Buy milk"
+- Then the first tab shows "Hello <B's username>!" and "Call Anna" in "To-do", and "You are signed in as another user
+  in another tab. Nothing was saved." above the list
+- And B's todo "Call Anna" and A's todo "Buy milk" are unchanged, neither of them done
+
+## LIST-21 · A list reloaded in a tab of the previous user shows only the message about the other tab
+
+- Who: user · Display: desktop · Status: test
+- Given user A has a todo "Buy milk" on "/" in one tab, and user B has a todo "Call Anna"
+- When in a second tab of the same browser A logs out and B logs in, the first tab comes back to the front and reloads
+  the list, and the answer to `GET /api/me` is delayed
+- Then until that answer the first tab shows no "Try again"
+- And after it the first tab shows "Hello <B's username>!" and "Call Anna", and "You are signed in as another user in
+  another tab. Nothing was saved." once, without "Try again"

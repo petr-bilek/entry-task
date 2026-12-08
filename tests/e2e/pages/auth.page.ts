@@ -70,3 +70,13 @@ export async function userHeaders(request: APIRequestContext) {
 
   return {'X-User-Id': me.id};
 }
+
+// Two animation frames: what the page does right after a response or a click (a navigation, a render, a request that
+// leaves) has happened by then, so that "nothing happens" is checked after the page had its turn and not before.
+export const settled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      })
+  );

@@ -17,7 +17,7 @@ answers 409 and changes nothing by `backend/tests/Todo/TodoIsolationTest.php`
 ("testOtherUserIdIsConflictAndChangesNothing" for update, "testOtherUserIdIsConflictOnEveryEndpoint" for create).
 The ways in ("Add task" and "Edit" in "More" on the list, "Edit" on the detail) are stories of this page. The message
 about another user's session in another tab is shown by the app on any page; on the detail it is DET-22, on the form
-FORM-10 and FORM-11. Closing the "session expired" message is LOG-26 and LOG-27.
+FORM-10, FORM-11, FORM-24 and FORM-30. Closing the "session expired" message is LOG-26 and LOG-27.
 
 ## FORM-01 · "Add task" opens an empty form and "Create task" adds the todo to the list
 
@@ -104,6 +104,8 @@ FORM-10 and FORM-11. Closing the "session expired" message is LOG-26 and LOG-27.
 - Then the list "/" opens with "Buy milk"
 - When they open "/todos/a%3Fb/edit" (a key with a question mark)
 - Then the page shows the heading "Task not found" too
+- When they open "/todos/ZEN00001%3Fx/edit" (the key of "Buy milk" followed by a question mark and "x")
+- Then the page shows the heading "Task not found" too, and no "Task name"
 
 ## FORM-10 · Saving the edit in a tab of the previous user saves nothing and leads to the current user's list
 
@@ -127,7 +129,7 @@ FORM-10 and FORM-11. Closing the "session expired" message is LOG-26 and LOG-27.
   to the front, and they click "Create task" there
 - Then from B's login until that click the first tab asks no `GET /api/me`, and the create request carries A's id in
   `X-User-Id` and is answered 409 with the type "urn:zentask:problem:session-user-mismatch"
-- And the first tab shows "You are signed in as another user in another tab. Nothing was saved.", then asks
+- And the first tab shows "You are signed in as another user in another tab. Nothing was saved.", and asks
   `GET /api/me` again and shows the list "/" with "Hello <B's username>!"
 - And B has no todo "Buy milk"
 
@@ -291,3 +293,14 @@ FORM-10 and FORM-11. Closing the "session expired" message is LOG-26 and LOG-27.
 - Given the user is on the detail of "Buy milk" and the name is changed to "Buy oat milk" meanwhile through the API
 - When they click "Edit"
 - Then "Task name" holds "Buy oat milk"
+
+## FORM-30 · Saving in a tab of the previous user when the user cannot be reloaded keeps the form
+
+- Who: user · Display: desktop · Status: test
+- Given user A has a todo "Buy milk" ("ZEN00001") open in the edit in one tab with the name changed to "Buy oat
+  milk", and in a second tab of the same browser A has logged out and user B has logged in
+- And loading the logged-in user (`GET /api/me`) fails with a server error
+- When they click "Save changes" in the first tab
+- Then "Something went wrong. Please try again." is shown above the page
+- And the first tab stays on the edit with "Buy oat milk" in "Task name", and sends no further todo request
+- And A's todo "Buy milk" is unchanged

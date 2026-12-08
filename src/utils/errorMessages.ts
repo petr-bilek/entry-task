@@ -8,6 +8,11 @@ export type ErrorMessages = {message?: Message; fields: Record<string, Message>}
 
 export const SESSION_USER_MISMATCH = 'urn:zentask:problem:session-user-mismatch';
 
+// A 401 and another user's session are AuthProvider's: it logs out, or reloads the user and goes to the list.
+export const isSessionError = (error: unknown) =>
+  error instanceof ApiError &&
+  (error.status === 401 || error.problem?.type === SESSION_USER_MISMATCH);
+
 const generic = (): ErrorMessages => ({message: {key: 'error.generic'}, fields: {}});
 
 // The type decides before the status: on POST /api/todos a 409 is either another user's session or no keys left.

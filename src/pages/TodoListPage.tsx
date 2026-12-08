@@ -3,7 +3,6 @@ import {type MouseEvent, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Link, useNavigate} from 'react-router';
 import styled from 'styled-components';
-import {ApiError} from '../api/client';
 import {deleteTodo, listTodos, setTodoDone} from '../api/todos';
 import type {Todo} from '../api/types';
 import flower from '../assets/flower.svg';
@@ -19,12 +18,7 @@ import {Menu} from '../components/Menu';
 import {Spinner} from '../components/Spinner';
 import {colors, fontSizes, fontWeights, monoFontFamily, radii} from '../theme/tokens';
 import {formatDate} from '../utils/date';
-import {
-  errorMessages,
-  type Message,
-  messageText,
-  SESSION_USER_MISMATCH,
-} from '../utils/errorMessages';
+import {errorMessages, isSessionError, type Message, messageText} from '../utils/errorMessages';
 import {splitTodos} from '../utils/sections';
 
 const Head = styled.div`
@@ -155,11 +149,7 @@ function TodoItem({todo, userId, onError}: ItemProps) {
     // Awaited: the item stays blocked until the fresh list is in.
     onSuccess: () => queryClient.invalidateQueries({queryKey: ['todos']}),
     onError: (error) => {
-      // A 401 and another user's session are AuthProvider's: it logs out or reloads the user and the list.
-      const session =
-        error instanceof ApiError &&
-        (error.status === 401 || error.problem?.type === SESSION_USER_MISMATCH);
-      if (session) return;
+      if (isSessionError(error)) return;
       onError(errorMessages(error).message);
       // The list may be out of date (a todo deleted meanwhile answers 404): reload it under the message.
       return queryClient.invalidateQueries({queryKey: ['todos']});
@@ -249,7 +239,7 @@ export function TodoListPage() {
           <Icon $src={addIcon} />
         </AddButton>
       </Head>
-      {todos.isError && !todos.isFetching && (
+      {todos.isError && !todos.isFetching && !isSessionError(todos.error) && (
         <Alert
           action={
             <Button $variant="ghost" onClick={() => void todos.refetch()}>

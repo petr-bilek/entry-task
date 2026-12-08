@@ -1,34 +1,34 @@
-import {
-  type APIRequestContext,
-  expect,
-  type Page,
-  type Request,
-  type Route,
-  test,
-} from '@playwright/test';
+import {expect, type Page, type Request, type Route, test} from '@playwright/test';
 import {
   alert,
   EXPIRED,
   GENERIC,
   gate,
   loading,
-  logIn,
   MANDATORY,
   MISMATCH,
   PROBLEM,
   registerUser,
+  settled,
   userHeaders,
-  userMenu,
 } from '../auth.page';
 import {
   addTodos,
+  addTodosFromFirstKey,
   back,
+  comeBackToFront,
   expectAbove,
+  greeting,
   lines,
   listed,
   type NewTodo,
+  switchToB,
   title,
+  todosOfCurrentUser,
+  todosOfUser,
   tryAgain,
+  twoUsers,
+  watchTexts,
 } from '../todo.page';
 
 const nameField = (page: Page) => page.getByRole('textbox', {name: 'Task name', exact: true});
@@ -40,8 +40,6 @@ const cancelLink = (page: Page) => page.getByRole('link', {name: 'Cancel', exact
 const discardLink = (page: Page) => page.getByRole('link', {name: 'Discard changes', exact: true});
 const editLink = (page: Page) => page.getByRole('link', {name: 'Edit', exact: true});
 const addTask = (page: Page) => page.getByRole('link', {name: 'Add task', exact: true});
-const greeting = (page: Page, username: string) =>
-  page.getByRole('heading', {name: `Hello ${username}!`});
 
 // The links of the To-do section, in the order of the list. By tag: a <section> without an accessible name has no
 // role.
@@ -104,108 +102,6 @@ const createDone = (page: Page) =>
 // The request that loads the todo ZEN00001 ("GET /api/todos/ZEN00001").
 const isLoad = (request: Request) =>
   request.method() === 'GET' && new URL(request.url()).pathname === '/api/todos/ZEN00001';
-
-// Two animation frames: what the page does right after a response (a navigation, a render) has happened by then, so
-// that "the page stays where it is" is checked after the answer was handled and not before.
-const settled = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      })
-  );
-
-// Notes every text of `texts` that is on the page at any moment (only while its path is `onPath` when given): the
-// page notes it when the text shows up, so that a moment between two checks of the test cannot hide it. Watching
-// starts with the page, or with `start()` when `manual` (the earlier texts, say a heading, are not the point).
-async function watchTexts(page: Page, texts: string[], onPath?: string, manual = false) {
-  type Watch = {seen: string[]; watching: boolean};
-  await page.addInitScript(
-    ({texts, onPath, manual}) => {
-      const watch: Watch = {seen: [], watching: !manual};
-      (window as unknown as {watch: Watch}).watch = watch;
-      new MutationObserver(() => {
-        if (!watch.watching) return;
-        if (onPath !== undefined && location.pathname !== onPath) return;
-        const body = document.body?.textContent ?? '';
-        for (const text of texts)
-          if (body.includes(text) && !watch.seen.includes(text)) watch.seen.push(text);
-      }).observe(document, {childList: true, subtree: true, characterData: true});
-    },
-    {texts, onPath, manual}
-  );
-
-  return {
-    start: () =>
-      page.evaluate(() => {
-        (window as unknown as {watch: Watch}).watch.watching = true;
-      }),
-    seen: () => page.evaluate(() => (window as unknown as {watch: Watch}).watch.seen),
-  };
-}
-
-type Todos = {key: string; title: string; description?: string}[];
-
-// Two users of one browser: B first, then A, so that A (the last one registered) is the user of the page.
-async function twoUsers(page: Page, todosOfB: NewTodo[], todosOfA: NewTodo[]) {
-  const userB = await registerUser(page.request);
-  await addTodos(page, todosOfB);
-  const userA = await registerUser(page.request);
-  await addTodos(page, todosOfA);
-  const idOfA = (await userHeaders(page.request))['X-User-Id'];
-
-  return {userA, userB, idOfA};
-}
-
-// In a second tab of the same browser A logs out and B logs in through the Login page.
-async function switchToB(
-  page: Page,
-  userA: {username: string},
-  userB: {username: string; password: string}
-) {
-  const second = await page.context().newPage();
-  await second.goto('/');
-  await userMenu(second, userA.username).click();
-  await second.getByRole('button', {name: 'Log out'}).click();
-  await expect(second).toHaveURL('/login');
-  await logIn(second, userB.username, userB.password);
-  await expect(greeting(second, userB.username)).toBeVisible();
-  await second.close();
-}
-
-// What the first tab does when it comes back to the front: TanStack Query listens to this event on the window.
-async function comeBackToFront(page: Page) {
-  await page.bringToFront();
-  expect(await page.evaluate(() => document.visibilityState)).toBe('visible');
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
-}
-
-// The todos of the user logged in in the page's browser (after the switch: of B).
-async function todosOfCurrentUser(page: Page) {
-  const response = await page.request.get('/api/todos', {
-    headers: await userHeaders(page.request),
-  });
-  expect(response.ok(), `the todos could not be read through the API: ${response.status()}`).toBe(
-    true
-  );
-
-  return (await response.json()) as Todos;
-}
-
-// The todos of a user, read through a context of its own (it logs in again).
-async function todosOfUser(
-  request: APIRequestContext,
-  {username, password}: {username: string; password: string}
-) {
-  const login = await request.post('/api/auth/login', {data: {username, password}});
-  expect(login.ok(), `the user ${username} could not log in through the API`).toBe(true);
-  const response = await request.get('/api/todos', {headers: await userHeaders(request)});
-  expect(response.ok(), `the todos of ${username} could not be read: ${response.status()}`).toBe(
-    true
-  );
-
-  return (await response.json()) as Todos;
-}
 
 test(
   '"Add task" opens an empty form and "Create task" adds the todo to the list',
@@ -419,7 +315,7 @@ test(
   {tag: ['@FORM-09']},
   async ({page}) => {
     await registerUser(page.request);
-    await addTodos(page, [{title: 'Buy milk'}]);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
 
     await page.goto('/todos/ZEN09999/edit');
 
@@ -472,8 +368,12 @@ test(
     await expectAbove(alert(page), greeting(page, userB.username));
     expect(await leaked.seen()).toEqual([]);
     // Now the cookie is B's: B's todos are as they were, and so are A's.
-    expect(await todosOfCurrentUser(page)).toMatchObject([{key: 'ZEN00001', title: 'Call Anna'}]);
-    expect(await todosOfUser(request, userA)).toMatchObject([{key: 'ZEN00001', title: 'Buy milk'}]);
+    expect(await todosOfCurrentUser(page)).toEqual([
+      {key: 'ZEN00001', title: 'Call Anna', description: '', done: false},
+    ]);
+    expect(await todosOfUser(request, userA)).toEqual([
+      {key: 'ZEN00001', title: 'Buy milk', description: '', done: false},
+    ]);
 
     await alert(page).getByRole('button', {name: 'Dismiss'}).click();
 
@@ -834,8 +734,12 @@ test(
     await expect(alert(page)).toContainText(MISMATCH);
     await expectAbove(alert(page), greeting(page, userB.username));
     expect(saves).toEqual([]);
-    expect(await todosOfCurrentUser(page)).toMatchObject([{key: 'ZEN00001', title: 'Call Anna'}]);
-    expect(await todosOfUser(request, userA)).toMatchObject([{key: 'ZEN00001', title: 'Buy milk'}]);
+    expect(await todosOfCurrentUser(page)).toEqual([
+      {key: 'ZEN00001', title: 'Call Anna', description: '', done: false},
+    ]);
+    expect(await todosOfUser(request, userA)).toEqual([
+      {key: 'ZEN00001', title: 'Buy milk', description: '', done: false},
+    ]);
   }
 );
 
@@ -953,5 +857,38 @@ test(
     await editLink(page).click();
 
     await expect(nameField(page)).toHaveValue('Buy oat milk');
+  }
+);
+
+test(
+  'saving in a tab of the previous user when the user cannot be reloaded keeps the form',
+  {tag: ['@FORM-30', '@desktop-only']},
+  async ({page, request}) => {
+    const {userA, userB} = await twoUsers(page, [{title: 'Call Anna'}], [{title: 'Buy milk'}]);
+    await page.goto('/todos/ZEN00001/edit');
+    await expect(nameField(page)).toHaveValue('Buy milk');
+    await nameField(page).fill('Buy oat milk');
+    await switchToB(page, userA, userB);
+    // A made-up error answer (500) to loading the logged-in user, never a success.
+    await page.route('**/api/me', (route) => route.fulfill({status: 500, ...PROBLEM}));
+    const todoRequests: string[] = [];
+    page.on('request', (request) => {
+      const {pathname} = new URL(request.url());
+      if (pathname.startsWith('/api/todos')) todoRequests.push(`${request.method()} ${pathname}`);
+    });
+
+    await saveButton(page).click();
+
+    await expect(alert(page).getByText(GENERIC, {exact: true})).toBeVisible();
+    await expectAbove(alert(page), nameField(page));
+    await expect(page).toHaveURL('/todos/ZEN00001/edit');
+    await expect(nameField(page)).toHaveValue('Buy oat milk');
+    await settled(page);
+    // Only the save itself: a todo removed from the cache would be loaded again by the page, with A's id (409, a loop).
+    expect(todoRequests).toEqual(['PUT /api/todos/ZEN00001']);
+    await expect(nameField(page)).toHaveValue('Buy oat milk');
+    expect(await todosOfUser(request, userA)).toEqual([
+      {key: 'ZEN00001', title: 'Buy milk', description: '', done: false},
+    ]);
   }
 );

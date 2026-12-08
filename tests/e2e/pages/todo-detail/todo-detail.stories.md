@@ -211,3 +211,31 @@ tab is shown by the app on any page; on the detail it is DET-22, on the form a s
 - When they double-click "Delete"
 - Then "Mark as completed" and "Delete" are disabled until the answer arrives
 - And only one delete request is sent, and the list "/" opens without "Buy milk"
+
+## DET-24 · Leaving the detail before the delete finishes keeps the user where they went
+
+- Who: user · Display: both · Status: test
+- Given the user has todos "Buy milk" and "Call Anna", is on the detail of "Buy milk", and the answer to deleting a
+  todo is delayed
+- When they click "Delete" and then the back button before the answer
+- Then after the answer they stay on the list "/" with "Call Anna" and without "Buy milk"
+- When they open the detail of "Call Anna", click "Delete" with the answer delayed, and then "Edit" before the answer
+- Then after the answer they stay on the edit "/todos/<key of Call Anna>/edit"
+- And back on the list neither "Buy milk" nor "Call Anna" is shown
+
+## DET-25 · A deleted todo is not shown again on the way back to it
+
+- Who: user · Display: both · Status: test
+- Given the user has opened the detail of "Buy milk" from the list, gone to the list with the back button and opened
+  "Buy milk" again
+- When they click "Delete" and the list "/" opens, and they go back in the browser to the first detail of "Buy milk",
+  with the answer with the todo delayed
+- Then until the answer neither "Buy milk" nor "Delete" is shown, only "Loading…"
+- And after it the page shows "Task not found"
+
+## DET-26 · "Delete" on an address with a slash at the end leads to the list too
+
+- Who: user · Display: both · Status: test
+- Given the user has todos "Buy milk" ("ZEN00001") and "Call Anna"
+- When they open "/todos/ZEN00001/" (with a slash at the end) and click "Delete"
+- Then the list "/" opens with "Call Anna" and without "Buy milk", and "Task not found" is never shown on the way

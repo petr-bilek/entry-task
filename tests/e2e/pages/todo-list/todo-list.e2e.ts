@@ -6,12 +6,26 @@ import {
   gate,
   loading,
   logIn,
+  MISMATCH,
   PROBLEM,
   registerUser,
+  settled,
   userHeaders,
   userMenu,
 } from '../auth.page';
-import {addTodos, type NewTodo} from '../todo.page';
+import {
+  addTodos,
+  comeBackToFront,
+  expectAbove,
+  greeting,
+  type NewTodo,
+  switchToB,
+  todosOfCurrentUser,
+  todosOfUser,
+  tryAgain,
+  twoUsers,
+  watchTexts,
+} from '../todo.page';
 
 // A user registered and logged in in the page, with todos, on the list.
 async function openList(page: Page, todos: NewTodo[]) {
@@ -333,10 +347,8 @@ test(
   {tag: ['@LIST-11']},
   async ({page}) => {
     const {username, password} = await openList(page, [{title: 'Buy milk'}]);
-    // A made-up error answer (401, an expired session), never a success.
-    await page.route('**/api/todos/*/complete', (route) =>
-      route.fulfill({status: 401, ...PROBLEM})
-    );
+    // The session is really gone: the browser has no cookie any more and the server answers the action with 401.
+    await page.context().clearCookies();
 
     await circle(page, 'Buy milk').click();
 
@@ -535,5 +547,65 @@ test(
     await expect(page).toHaveURL('/login');
     await expect(page.getByRole('button', {name: 'Log in'})).toBeVisible();
     await expect(alert(page)).toHaveCount(0);
+  }
+);
+
+test(
+  "an action in a tab of the previous user changes nothing and leads to the current user's list",
+  {tag: ['@LIST-20', '@desktop-only']},
+  async ({page, request}) => {
+    const {userA, userB} = await twoUsers(page, [{title: 'Call Anna'}], [{title: 'Buy milk'}]);
+    await page.goto('/');
+    await expect(itemIn(page, 'To-do', 'Buy milk')).toBeVisible();
+    await switchToB(page, userA, userB);
+
+    await circle(page, 'Buy milk').click();
+
+    await expect(greeting(page, userB.username)).toBeVisible();
+    await expect(itemIn(page, 'To-do', 'Call Anna')).toBeVisible();
+    await expect(alert(page)).toContainText(MISMATCH);
+    await expectAbove(alert(page), greeting(page, userB.username));
+    await expect(page).toHaveURL('/');
+    await expect(item(page, 'Buy milk')).toHaveCount(0);
+    // Now the cookie is B's: B's todo is as it was, and so is A's.
+    expect(await todosOfCurrentUser(page)).toEqual([
+      {key: 'ZEN00001', title: 'Call Anna', description: '', done: false},
+    ]);
+    expect(await todosOfUser(request, userA)).toEqual([
+      {key: 'ZEN00001', title: 'Buy milk', description: '', done: false},
+    ]);
+  }
+);
+
+test(
+  'a list reloaded in a tab of the previous user shows only the message about the other tab',
+  {tag: ['@LIST-21', '@desktop-only']},
+  async ({page}) => {
+    const {userA, userB} = await twoUsers(page, [{title: 'Call Anna'}], [{title: 'Buy milk'}]);
+    // "Try again" must not show up even for a moment.
+    const seen = await watchTexts(page, ['Try again']);
+    await page.goto('/');
+    await expect(itemIn(page, 'To-do', 'Buy milk')).toBeVisible();
+    await switchToB(page, userA, userB);
+    const answer = gate();
+    await page.route('**/api/me', async (route) => {
+      await answer.opened;
+      await route.continue();
+    });
+
+    await comeBackToFront(page);
+
+    // The reload of the list is answered 409 (the message appears), the user is not known yet.
+    await expect(page.getByText(MISMATCH, {exact: true})).toBeVisible();
+    await settled(page);
+    await expect(tryAgain(page)).toHaveCount(0);
+
+    answer.open();
+
+    await expect(greeting(page, userB.username)).toBeVisible();
+    await expect(itemIn(page, 'To-do', 'Call Anna')).toBeVisible();
+    await expect(page.getByText(MISMATCH, {exact: true})).toHaveCount(1);
+    await expect(tryAgain(page)).toHaveCount(0);
+    expect(await seen.seen()).toEqual([]);
   }
 );

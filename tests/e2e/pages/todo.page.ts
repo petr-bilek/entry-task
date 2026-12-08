@@ -1,20 +1,39 @@
-import {expect, type Locator, type Page} from '@playwright/test';
-import {userHeaders} from './auth.page';
+import {type APIRequestContext, expect, type Locator, type Page} from '@playwright/test';
+import {logIn, registerUser, userHeaders, userMenu} from './auth.page';
 
 export type NewTodo = {title: string; description?: string; done?: boolean};
 
-// Creates the todos of the logged-in user through the API, in this order (a fresh user's keys are ZEN00001…).
+// Creates the todos of the logged-in user through the API, in this order (a fresh user's keys are ZEN00001…), and
+// returns their keys.
 export async function addTodos(page: Page, todos: NewTodo[]) {
   const headers = await userHeaders(page.request);
+  const keys: string[] = [];
   for (const {title, description, done} of todos) {
     const created = await page.request.post('/api/todos', {headers, data: {title, description}});
     expect(created.ok(), `the todo "${title}" could not be created through the API`).toBe(true);
-    if (!done) continue;
     const {key} = (await created.json()) as {key: string};
+    keys.push(key);
+    if (!done) continue;
     const completed = await page.request.post(`/api/todos/${key}/complete`, {headers});
     expect(completed.ok(), `the todo ${key} could not be completed through the API`).toBe(true);
   }
+
+  return keys;
 }
+
+// The stories name the keys from "ZEN00001" on: a new user's first todo has it, unless the key settings of the
+// backend differ, and then the stories cannot be verified.
+export async function addTodosFromFirstKey(page: Page, todos: NewTodo[]) {
+  const keys = await addTodos(page, todos);
+  if (keys.length > 0 && keys[0] !== 'ZEN00001')
+    throw new Error(`The story cannot be verified: the first todo has the key ${keys[0]}`);
+
+  return keys;
+}
+
+// The greeting of the list of a user.
+export const greeting = (page: Page, username: string) =>
+  page.getByRole('heading', {name: `Hello ${username}!`});
 
 // The heading with the title of the todo (or of the page: "New task", "Task not found").
 export const title = (page: Page, name: string) =>
@@ -50,3 +69,95 @@ export const lines = (text: Locator) =>
       right: Math.max(...rects.map((rect) => rect.right)),
     };
   });
+
+// Notes every text of `texts` that is on the page at any moment (only while its path is `onPath` when given): the
+// page notes it when the text shows up, so that a moment between two checks of the test cannot hide it. Watching
+// starts with the page, or with `start()` when `manual` (the earlier texts, say a heading, are not the point).
+export async function watchTexts(page: Page, texts: string[], onPath?: string, manual = false) {
+  type Watch = {seen: string[]; watching: boolean};
+  await page.addInitScript(
+    ({texts, onPath, manual}) => {
+      const watch: Watch = {seen: [], watching: !manual};
+      (window as unknown as {watch: Watch}).watch = watch;
+      new MutationObserver(() => {
+        if (!watch.watching) return;
+        if (onPath !== undefined && location.pathname !== onPath) return;
+        const body = document.body?.textContent ?? '';
+        for (const text of texts)
+          if (body.includes(text) && !watch.seen.includes(text)) watch.seen.push(text);
+      }).observe(document, {childList: true, subtree: true, characterData: true});
+    },
+    {texts, onPath, manual}
+  );
+
+  return {
+    start: () =>
+      page.evaluate(() => {
+        (window as unknown as {watch: Watch}).watch.watching = true;
+      }),
+    seen: () => page.evaluate(() => (window as unknown as {watch: Watch}).watch.seen),
+  };
+}
+
+export type Todos = {key: string; title: string; description: string; done: boolean}[];
+
+// Two users of one browser: B first, then A, so that A (the last one registered) is the user of the page.
+export async function twoUsers(page: Page, todosOfB: NewTodo[], todosOfA: NewTodo[]) {
+  const userB = await registerUser(page.request);
+  await addTodosFromFirstKey(page, todosOfB);
+  const userA = await registerUser(page.request);
+  await addTodosFromFirstKey(page, todosOfA);
+  const idOfA = (await userHeaders(page.request))['X-User-Id'];
+
+  return {userA, userB, idOfA};
+}
+
+// In a second tab of the same browser A logs out and B logs in through the Login page.
+export async function switchToB(
+  page: Page,
+  userA: {username: string},
+  userB: {username: string; password: string}
+) {
+  const second = await page.context().newPage();
+  await second.goto('/');
+  await userMenu(second, userA.username).click();
+  await second.getByRole('button', {name: 'Log out'}).click();
+  await expect(second).toHaveURL('/login');
+  await logIn(second, userB.username, userB.password);
+  await expect(greeting(second, userB.username)).toBeVisible();
+  await second.close();
+}
+
+// What the first tab does when it comes back to the front: TanStack Query listens to this event on the window.
+export async function comeBackToFront(page: Page) {
+  await page.bringToFront();
+  expect(await page.evaluate(() => document.visibilityState)).toBe('visible');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+}
+
+// The todos of the user logged in in the page's browser (after the switch: of B).
+export async function todosOfCurrentUser(page: Page) {
+  const response = await page.request.get('/api/todos', {
+    headers: await userHeaders(page.request),
+  });
+  expect(response.ok(), `the todos could not be read through the API: ${response.status()}`).toBe(
+    true
+  );
+
+  return (await response.json()) as Todos;
+}
+
+// The todos of a user, read through a context of its own (it logs in again).
+export async function todosOfUser(
+  request: APIRequestContext,
+  {username, password}: {username: string; password: string}
+) {
+  const login = await request.post('/api/auth/login', {data: {username, password}});
+  expect(login.ok(), `the user ${username} could not log in through the API`).toBe(true);
+  const response = await request.get('/api/todos', {headers: await userHeaders(request)});
+  expect(response.ok(), `the todos of ${username} could not be read: ${response.status()}`).toBe(
+    true
+  );
+
+  return (await response.json()) as Todos;
+}

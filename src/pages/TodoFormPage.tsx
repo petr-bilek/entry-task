@@ -18,10 +18,11 @@ import {
   type ErrorMessages,
   errorMessages,
   formErrorMessages,
+  isSessionError,
   type Message,
   messageText,
 } from '../utils/errorMessages';
-import {Header, isSessionError} from './TodoDetailPage';
+import {Header} from './TodoDetailPage';
 
 const Actions = styled.div`
   display: flex;
@@ -64,7 +65,6 @@ function TodoForm({todo}: {todo?: Todo}) {
       void queryClient.invalidateQueries({queryKey: ['todos'], refetchType: 'none'});
     },
     onError: (error) => {
-      // A 401 and another user's session are AuthProvider's: it logs out or reloads the user and goes to the list.
       if (isSessionError(error)) return;
       setErrors(formErrorMessages(error, FIELDS));
       // The todo may be out of date (deleted meanwhile answers 404): reload it under the message.

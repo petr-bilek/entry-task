@@ -1,7 +1,7 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {Link, useNavigate, useParams} from 'react-router';
+import {Link, matchPath, useNavigate, useParams} from 'react-router';
 import styled from 'styled-components';
 import {ApiError} from '../api/client';
 import {deleteTodo, getTodo, setTodoDone} from '../api/todos';
@@ -16,12 +16,7 @@ import {CheckMark} from '../components/Checkbox';
 import {Icon} from '../components/Icon';
 import {Spinner} from '../components/Spinner';
 import {colors, fontSizes, fontWeights, monoFontFamily} from '../theme/tokens';
-import {
-  errorMessages,
-  type Message,
-  messageText,
-  SESSION_USER_MISMATCH,
-} from '../utils/errorMessages';
+import {errorMessages, isSessionError, type Message, messageText} from '../utils/errorMessages';
 
 const Head = styled.div`
   display: flex;
@@ -101,11 +96,6 @@ const Toggle = styled.button`
   }
 `;
 
-// A 401 and another user's session are AuthProvider's: it logs out or reloads the user and the todos.
-export const isSessionError = (error: unknown) =>
-  error instanceof ApiError &&
-  (error.status === 401 || error.problem?.type === SESSION_USER_MISMATCH);
-
 const todoPath = (key: string) => `/todos/${encodeURIComponent(key)}`;
 
 export function Header({title, todoKey}: {title: string; todoKey?: string}) {
@@ -151,25 +141,30 @@ export function TodoDetailPage() {
     mutationFn: (deleted: string) => deleteTodo(user.id, deleted),
     onMutate,
     // The list loses the todo at once, so it does not show it until the refresh is in.
-    // Still on this detail: to the list in its place (Back must not lead to the deleted todo), and the detail's query
-    // goes with the page (effect below). Removed while the page is still rendered, it would be built anew and fetched
-    // (404, "Task not found"). The user left meanwhile: nothing renders it, it goes now.
+    // Still on this detail (the URL, not this render's key: the callbacks may be those of a page the user left): to the
+    // list in its place (Back must not lead to the deleted todo), and the detail's query goes with the page (effect
+    // below). Removed while the page is still rendered, it would be built anew and fetched (404, "Task not found").
+    // The user left meanwhile: nothing renders it, it goes now.
     onSuccess: (_, deleted) => {
       queryClient.setQueryData<Todo[]>(['todos'], (todos) =>
         todos?.filter((other) => other.key !== deleted)
       );
-      if (window.location.pathname === todoPath(deleted)) void navigate('/', {replace: true});
-      else queryClient.removeQueries({queryKey: ['todos', deleted]});
+      if (matchPath(todoPath(deleted), window.location.pathname)) {
+        deletedKeys.current.add(deleted);
+        void navigate('/', {replace: true});
+      } else queryClient.removeQueries({queryKey: ['todos', deleted]});
       return queryClient.invalidateQueries({queryKey: ['todos'], exact: true});
     },
     onError,
   });
   const busy = toggle.isPending || remove.isPending;
-  const deleted = remove.isSuccess ? remove.variables : undefined;
+  // On unmount, not on the mutation's success: the navigation above unmounts the page before the mutation succeeds.
+  const deletedKeys = useRef(new Set<string>());
   useEffect(() => {
-    if (!deleted) return undefined;
-    return () => queryClient.removeQueries({queryKey: ['todos', deleted]});
-  }, [deleted, queryClient]);
+    const keys = deletedKeys.current;
+    return () =>
+      keys.forEach((deleted) => queryClient.removeQueries({queryKey: ['todos', deleted]}));
+  }, [queryClient]);
 
   const documentTitle = (
     <title>

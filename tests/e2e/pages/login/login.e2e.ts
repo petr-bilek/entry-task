@@ -8,6 +8,7 @@ import {
   MANDATORY,
   PROBLEM,
   registerUser,
+  settled,
   topBar,
   userMenu,
 } from '../auth.page';
@@ -72,6 +73,7 @@ test(
     await expectMandatory(page, 2);
     await expect(page).toHaveURL('/login');
     await expect(form.username).toBeFocused();
+    await settled(page);
     expect(loginRequests()).toBe(0);
   }
 );
@@ -86,6 +88,7 @@ test('a username of spaces only counts as empty', {tag: ['@LOG-03']}, async ({pa
   await expect(form.username).toHaveAccessibleDescription(MANDATORY);
   await expectMandatory(page, 1);
   await expect(form.password).toHaveAttribute('aria-invalid', 'false');
+  await settled(page);
   expect(loginRequests()).toBe(0);
 });
 
@@ -542,3 +545,28 @@ test('"Dismiss" closes a message shown above the page', {tag: ['@LOG-27']}, asyn
   await expect(topBar(page)).toBeVisible();
   await expect(userMenu(page, username)).toBeVisible();
 });
+
+test(
+  'a logout that works after a failed one leads to the Login page without a message',
+  {tag: ['@LOG-28']},
+  async ({page}) => {
+    const {username} = await registerUser(page.request);
+    await page.route('**/api/auth/logout', (route) => route.abort());
+    await page.goto('/');
+    await userMenu(page, username).click();
+    await page.getByRole('button', {name: 'Log out'}).click();
+    const message = page.getByRole('alert');
+    await expect(message.getByText(GENERIC, {exact: true})).toBeVisible();
+    await expectAbove(topBar(page), message);
+
+    // The network works again: the real logout answers.
+    await page.unroute('**/api/auth/logout');
+    await userMenu(page, username).click();
+    await page.getByRole('button', {name: 'Log out'}).click();
+
+    await expect(page).toHaveURL('/login');
+    await expect(logInButton(page)).toBeVisible();
+    await expect(message).toHaveCount(0);
+    await expect(page.getByText(GENERIC)).toHaveCount(0);
+  }
+);

@@ -234,3 +234,12 @@ trim passwords), so it has no story.
   top bar
 - And they click "Dismiss" next to it
 - Then the message disappears and they stay on "/" with the top bar
+
+## LOG-28 · A logout that works after a failed one leads to the Login page without a message
+
+- Who: user · Display: both · Status: test
+- Given the user is logged in on the list page and the logout request fails on the network
+- When they click "Log out" in the menu under their username
+- Then "Something went wrong. Please try again." is shown under the top bar
+- When the network works again and they click "Log out" once more
+- Then the Login page "/login" opens with no message

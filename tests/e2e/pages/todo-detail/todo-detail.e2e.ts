@@ -9,11 +9,13 @@ import {
   MISMATCH,
   PROBLEM,
   registerUser,
+  settled,
   userHeaders,
   userMenu,
 } from '../auth.page';
 import {
   addTodos,
+  addTodosFromFirstKey,
   back,
   expectAbove,
   lines,
@@ -21,12 +23,13 @@ import {
   type NewTodo,
   title,
   tryAgain,
+  watchTexts,
 } from '../todo.page';
 
 // A user registered and logged in in the page, with todos, on the detail of the first one (ZEN00001).
 async function openDetail(page: Page, todos: NewTodo[]) {
   const user = await registerUser(page.request);
-  await addTodos(page, todos);
+  await addTodosFromFirstKey(page, todos);
   await page.goto('/todos/ZEN00001');
   await expect(title(page, todos[0].title)).toBeVisible();
 
@@ -54,7 +57,7 @@ test(
   async ({page}) => {
     const text = 'Two litres\nSemi-skimmed\n\nFrom the shop on the corner';
     await registerUser(page.request);
-    await addTodos(page, [{title: 'Call Anna'}, {title: 'Buy milk', description: text}]);
+    await addTodosFromFirstKey(page, [{title: 'Call Anna'}, {title: 'Buy milk', description: text}]);
     await page.goto('/');
 
     await page.getByRole('link', {name: 'Buy milk', exact: true}).click();
@@ -107,7 +110,7 @@ test(
 
 test('"Delete" deletes the todo and leads to the list', {tag: ['@DET-04']}, async ({page}) => {
   const {username} = await registerUser(page.request);
-  await addTodos(page, [{title: 'Buy milk'}, {title: 'Call Anna'}]);
+  await addTodosFromFirstKey(page, [{title: 'Buy milk'}, {title: 'Call Anna'}]);
   // Not even for a moment may "Task not found" be on the page, nor "Buy milk" on the list after the delete (a stale
   // list from the cache): the page notes it when it shows up. The list is watched from the click on "Delete" on.
   await page.addInitScript(() => {
@@ -182,7 +185,7 @@ test(
   {tag: ['@DET-06']},
   async ({page}) => {
     await registerUser(page.request);
-    await addTodos(page, [{title: 'Buy milk'}]);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
 
     await page.goto('/todos/ZEN09999');
 
@@ -203,7 +206,7 @@ test(
   async ({page}) => {
     // B first: registering logs the page in as the new user, so A (the last) is the user of the page.
     await registerUser(page.request);
-    await addTodos(page, [
+    await addTodosFromFirstKey(page, [
       {title: 'Secret plan', description: 'For B only'},
       {title: 'Call Anna', description: 'About the trip'},
     ]);
@@ -216,7 +219,7 @@ test(
     if (!keysOfB.includes('ZEN00002 Call Anna'))
       throw new Error(`The story cannot be verified: B has no todo ZEN00002, only ${keysOfB}`);
     await registerUser(page.request);
-    await addTodos(page, [{title: 'Buy milk'}]);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
 
     await page.goto('/todos/ZEN00002');
 
@@ -259,7 +262,7 @@ test('a long title and description wrap within the screen', {tag: ['@DET-08']}, 
 
 test('the detail shows "Loading…" until it arrives', {tag: ['@DET-09']}, async ({page}) => {
   await registerUser(page.request);
-  await addTodos(page, [{title: 'Buy milk'}]);
+  await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
   const answer = gate();
   await routeTodo(page, async (route) => {
     await answer.opened;
@@ -282,7 +285,7 @@ test('the detail shows "Loading…" until it arrives', {tag: ['@DET-09']}, async
 
 test('a failed load offers "Try again"', {tag: ['@DET-10']}, async ({page}) => {
   await registerUser(page.request);
-  await addTodos(page, [{title: 'Buy milk'}]);
+  await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
   let failing = true;
   await routeTodo(page, async (route) => {
     if (failing) await route.fulfill({status: 500, ...PROBLEM});
@@ -480,7 +483,7 @@ test(
   {tag: ['@DET-20']},
   async ({page}) => {
     await registerUser(page.request);
-    await addTodos(page, [{title: 'Buy milk', description: 'Two litres'}]);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk', description: 'Two litres'}]);
     await page.goto('/');
 
     await page.getByText('Two litres', {exact: true}).click();
@@ -517,9 +520,9 @@ test(
   async ({page}) => {
     // B first: registering logs the page in as the new user, so A (the last) is the user of the first tab.
     const userB = await registerUser(page.request);
-    await addTodos(page, [{title: 'Call Anna'}]);
+    await addTodosFromFirstKey(page, [{title: 'Call Anna'}]);
     const userA = await registerUser(page.request);
-    await addTodos(page, [{title: 'Buy milk'}]);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
     await page.goto('/todos/ZEN00001');
     await expect(title(page, 'Buy milk')).toBeVisible();
 
@@ -573,3 +576,127 @@ test('a running delete blocks the actions and is sent once', {tag: ['@DET-23']},
   await expect(page.getByRole('link', {name: 'Buy milk', exact: true})).toHaveCount(0);
   expect(deletes).toBe(1);
 });
+
+test(
+  'leaving the detail before the delete finishes keeps the user where they went',
+  {tag: ['@DET-24']},
+  async ({page}) => {
+    await registerUser(page.request);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}, {title: 'Call Anna'}]);
+    // Every delete is held back until the test lets it go (only the answer is delayed): `asked` says it has left.
+    let asked = gate();
+    let answer = gate();
+    await page.route('**/api/todos/*', async (route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback();
+      asked.open();
+      await answer.opened;
+
+      return route.continue();
+    });
+    await page.goto('/todos/ZEN00001');
+    await expect(title(page, 'Buy milk')).toBeVisible();
+
+    await remove(page).click();
+    await asked.opened;
+    await back(page).click();
+
+    await expect(page).toHaveURL('/');
+    await expect(listed(page, 'To-do', 'Call Anna')).toBeVisible();
+    answer.open();
+
+    await expect(page.getByRole('link', {name: 'Buy milk', exact: true})).toHaveCount(0);
+    await expect(listed(page, 'To-do', 'Call Anna')).toBeVisible();
+    await settled(page);
+    await expect(page).toHaveURL('/');
+
+    asked = gate();
+    answer = gate();
+    await listed(page, 'To-do', 'Call Anna').click();
+    await expect(title(page, 'Call Anna')).toBeVisible();
+    await remove(page).click();
+    await asked.opened;
+    await edit(page).click();
+
+    await expect(page).toHaveURL('/todos/ZEN00002/edit');
+    await expect(page.getByRole('textbox', {name: 'Task name', exact: true})).toHaveValue(
+      'Call Anna'
+    );
+    const deleted = page.waitForResponse(
+      (response) => response.request().method() === 'DELETE' && response.url().endsWith('/ZEN00002')
+    );
+    answer.open();
+
+    expect((await deleted).status()).toBe(204);
+    await settled(page);
+    await expect(page).toHaveURL('/todos/ZEN00002/edit');
+
+    await back(page).click();
+
+    await expect(page).toHaveURL('/');
+    await expect(page.getByText('You are amazing!', {exact: true})).toBeVisible();
+    await expect(page.getByRole('link', {name: 'Buy milk', exact: true})).toHaveCount(0);
+    await expect(page.getByRole('link', {name: 'Call Anna', exact: true})).toHaveCount(0);
+  }
+);
+
+test(
+  'a deleted todo is not shown again on the way back to it',
+  {tag: ['@DET-25']},
+  async ({page}) => {
+    await registerUser(page.request);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
+    const answer = gate();
+    let holding = false;
+    await routeTodo(page, async (route) => {
+      if (holding) await answer.opened;
+      await route.continue();
+    });
+    await page.goto('/');
+    await listed(page, 'To-do', 'Buy milk').click();
+    await expect(title(page, 'Buy milk')).toBeVisible();
+    await back(page).click();
+    await expect(page).toHaveURL('/');
+    await listed(page, 'To-do', 'Buy milk').click();
+    await expect(title(page, 'Buy milk')).toBeVisible();
+    await remove(page).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByText('You are amazing!', {exact: true})).toBeVisible();
+
+    holding = true;
+    await page.goBack();
+    await expect(page).toHaveURL('/');
+    await page.goBack();
+
+    await expect(page).toHaveURL('/todos/ZEN00001');
+    await expect(loading(page.getByRole('main'))).toBeVisible();
+    await expect(title(page, 'Buy milk')).toHaveCount(0);
+    await expect(remove(page)).toHaveCount(0);
+    await expect(page.getByText('Buy milk')).toHaveCount(0);
+
+    answer.open();
+
+    await expect(title(page, 'Task not found')).toBeVisible();
+    await expect(title(page, 'Buy milk')).toHaveCount(0);
+  }
+);
+
+test(
+  '"Delete" on an address with a slash at the end leads to the list too',
+  {tag: ['@DET-26']},
+  async ({page}) => {
+    await registerUser(page.request);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}, {title: 'Call Anna'}]);
+    // "Task not found" must not be on the page even for a moment.
+    const seen = await watchTexts(page, ['Task not found']);
+
+    await page.goto('/todos/ZEN00001/');
+    await expect(title(page, 'Buy milk')).toBeVisible();
+    await remove(page).click();
+
+    await expect(page).toHaveURL('/');
+    await expect(listed(page, 'To-do', 'Call Anna')).toBeVisible();
+    await expect(page.getByRole('link', {name: 'Buy milk', exact: true})).toHaveCount(0);
+    await settled(page);
+    expect(await seen.seen()).toEqual([]);
+  }
+);

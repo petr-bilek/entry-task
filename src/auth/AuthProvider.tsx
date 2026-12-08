@@ -86,17 +86,15 @@ export function AuthProvider({children}: {children: ReactNode}) {
       if (!(error instanceof ApiError)) return;
       if (error.problem?.type === SESSION_USER_MISMATCH) {
         setNotice({key: 'error.sessionUserMismatch'});
-        // A failed refetch keeps the app with the last user: the error goes to the notice, not to the start screen.
+        // A failed refetch keeps the app with the last user: the error goes to the notice, not to the start screen,
+        // and the todos stay (removed, a mounted page would load them again with the old user: 409, a loop).
         // Otherwise to the list: an open todo of the previous user would show the current user's todo under its key.
         void queryClient.refetchQueries({queryKey: ['me']}, {throwOnError: true}).then(
           () => {
             queryClient.removeQueries({queryKey: ['todos']});
             void navigate('/');
           },
-          (refetchError: unknown) => {
-            setNotice(errorMessages(refetchError).message);
-            queryClient.removeQueries({queryKey: ['todos']});
-          }
+          (refetchError: unknown) => setNotice(errorMessages(refetchError).message)
         );
       } else if (
         error.status === 401 &&

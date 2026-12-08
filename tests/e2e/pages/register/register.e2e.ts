@@ -1,5 +1,13 @@
 import {expect, type Page, test} from '@playwright/test';
-import {authForm, MANDATORY, newUsername, PASSWORD, registerUser, topBar} from '../auth.page';
+import {
+  authForm,
+  MANDATORY,
+  newUsername,
+  PASSWORD,
+  registerUser,
+  settled,
+  userMenu,
+} from '../auth.page';
 
 const registerButton = (page: Page) => page.getByRole('button', {name: 'Register'});
 
@@ -35,12 +43,12 @@ test('a visitor registers and is logged in', {tag: ['@REG-01']}, async ({page}) 
   await register(page, username, 'pass-123');
 
   await expect(page).toHaveURL('/');
-  await expect(topBar(page).getByRole('button', {name: username})).toBeVisible();
+  await expect(userMenu(page, username)).toBeVisible();
 
   await page.reload();
 
   await expect(page).toHaveURL('/');
-  await expect(topBar(page).getByRole('button', {name: username})).toBeVisible();
+  await expect(userMenu(page, username)).toBeVisible();
 });
 
 test(
@@ -220,8 +228,9 @@ test(
     await expect(confirmation(page)).toHaveAccessibleDescription(MANDATORY);
     await expect(page.getByText(MANDATORY)).toBeVisible();
     await expect(confirmation(page)).toBeFocused();
-    expect(requests).toBe(0);
     await expect(page).toHaveURL('/register');
+    await settled(page);
+    expect(requests).toBe(0);
   }
 );
 

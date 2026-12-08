@@ -1,6 +1,6 @@
 import {ApiError} from '../api/client';
 import type {Problem} from '../api/types';
-import {errorMessages, formErrorMessages, messageText} from './errorMessages';
+import {errorMessages, formErrorMessages, isSessionError, messageText} from './errorMessages';
 
 // The type the backend sends (SessionUserListener), written out so that a typo in the module fails the test.
 const SESSION_USER_MISMATCH = 'urn:zentask:problem:session-user-mismatch';
@@ -84,6 +84,26 @@ describe('formErrorMessages', () => {
       message: {key: 'error.invalidCredentials'},
       fields: {},
     });
+  });
+});
+
+describe('isSessionError', () => {
+  test.each([
+    ['401', apiError('GET', '/api/todos', 401)],
+    [
+      '409 session-user-mismatch',
+      apiError('GET', '/api/todos', 409, {type: SESSION_USER_MISMATCH}),
+    ],
+  ])('%s is a session error', (_, error) => {
+    expect(isSessionError(error)).toBe(true);
+  });
+
+  test.each([
+    ['another 409', apiError('POST', '/api/todos', 409, {detail: 'No todo keys are left.'})],
+    ['500', apiError('GET', '/api/todos', 500)],
+    ['a network failure', new TypeError('Failed to fetch')],
+  ])('%s is not', (_, error) => {
+    expect(isSessionError(error)).toBe(false);
   });
 });
 
