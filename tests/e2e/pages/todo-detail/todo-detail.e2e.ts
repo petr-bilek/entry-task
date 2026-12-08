@@ -1,4 +1,4 @@
-import {expect, type Locator, type Page, type Request, type Route, test} from '@playwright/test';
+import {expect, type Page, type Request, type Route, test} from '@playwright/test';
 import {
   alert,
   EXPIRED,
@@ -11,7 +11,16 @@ import {
   userHeaders,
   userMenu,
 } from '../auth.page';
-import {addTodos, type NewTodo} from '../todo.page';
+import {
+  addTodos,
+  back,
+  expectAbove,
+  lines,
+  listed,
+  type NewTodo,
+  title,
+  tryAgain,
+} from '../todo.page';
 
 const MISMATCH = 'You are signed in as another user in another tab. Nothing was saved.';
 
@@ -25,45 +34,14 @@ async function openDetail(page: Page, todos: NewTodo[]) {
   return user;
 }
 
-const title = (page: Page, name: string) =>
-  page.getByRole('heading', {name, exact: true, level: 1});
-const back = (page: Page) => page.getByRole('link', {name: 'Back', exact: true});
 const edit = (page: Page) => page.getByRole('link', {name: 'Edit', exact: true});
 const complete = (page: Page) => page.getByRole('button', {name: 'Mark as completed', exact: true});
 const incomplete = (page: Page) =>
   page.getByRole('button', {name: 'Mark as incomplete', exact: true});
 const remove = (page: Page) => page.getByRole('button', {name: 'Delete', exact: true});
-const tryAgain = (page: Page) => page.getByRole('button', {name: 'Try again', exact: true});
-
-// The link to a todo in the list, in a section of the list. By tag: a <section> without an accessible name has no role.
-const listed = (page: Page, section: 'To-do' | 'Completed', name: string) =>
-  page
-    .locator('section')
-    .filter({has: page.getByRole('heading', {name: section, exact: true})})
-    .getByRole('link', {name, exact: true});
 
 // The paragraph with the description: the only text of the page with this text (the heading has the title).
 const description = (page: Page, text: string) => page.getByText(text, {exact: true});
-
-// The top of a box above the bottom of another one: the message stands above the todo.
-async function expectAbove(upper: Locator, lower: Locator) {
-  const high = await upper.boundingBox();
-  const low = await lower.boundingBox();
-  expect(high!.y + high!.height).toBeLessThanOrEqual(low!.y);
-}
-
-// The line boxes of a text (its range): the number of lines it is wrapped to and how far right the text reaches.
-const lines = (text: Locator) =>
-  text.evaluate((element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const rects = [...range.getClientRects()];
-
-    return {
-      count: new Set(rects.map((rect) => Math.round(rect.top))).size,
-      right: Math.max(...rects.map((rect) => rect.right)),
-    };
-  });
 
 // Takes over the loading of one todo ("GET /api/todos/{key}"); completing and deleting it are left alone.
 const routeTodo = (page: Page, answer: (route: Route) => Promise<void> | void) =>

@@ -1,5 +1,16 @@
 import {expect, type Page, test} from '@playwright/test';
-import {authForm, GENERIC, gate, logIn, registerUser, topBar, userMenu} from '../auth.page';
+import {
+  authForm,
+  EXPIRED,
+  GENERIC,
+  gate,
+  logIn,
+  PROBLEM,
+  registerUser,
+  topBar,
+  userMenu,
+} from '../auth.page';
+import {addTodos, expectAbove} from '../todo.page';
 
 const MANDATORY = 'The field is mandatory';
 
@@ -446,4 +457,89 @@ test('the tab title names the Login page', {tag: ['@LOG-25']}, async ({page}) =>
   await openLoginAsVisitor(page);
 
   await expect(page).toHaveTitle('Log in - Zentask');
+});
+
+// A user with a todo on the list, whose session "expires": the next action on a todo answers 401 (a made-up error
+// answer, never a success) and leads to the Login page with the message.
+async function expireOnTheList(page: Page) {
+  const user = await registerUser(page.request);
+  await addTodos(page, [{title: 'Buy milk'}]);
+  await page.route('**/api/todos/*/complete', (route) => route.fulfill({status: 401, ...PROBLEM}));
+  await page.goto('/');
+
+  return user;
+}
+
+const circle = (page: Page) => page.getByRole('checkbox', {name: 'Buy milk', exact: true});
+const expired = (page: Page) => page.getByText(EXPIRED, {exact: true});
+
+test(
+  'the "session expired" message does not follow to the Register page',
+  {tag: ['@LOG-26']},
+  async ({page}) => {
+    const {username, password} = await expireOnTheList(page);
+    await circle(page).click();
+    await expect(page).toHaveURL('/login');
+    await expect(expired(page)).toBeVisible();
+
+    await page.getByRole('link', {name: 'Register', exact: true}).click();
+
+    await expect(page).toHaveURL('/register');
+    await expect(page.getByRole('heading', {name: 'Create your account!'})).toBeVisible();
+    await expect(expired(page)).toHaveCount(0);
+
+    await page.getByRole('link', {name: 'Log in', exact: true}).click();
+
+    await expect(page).toHaveURL('/login');
+    await expect(logInButton(page)).toBeVisible();
+    await expect(expired(page)).toHaveCount(0);
+
+    await logIn(page, username, password);
+    await expect(page).toHaveURL('/');
+    await circle(page).click();
+    await expect(page).toHaveURL('/login');
+    await expect(expired(page)).toBeVisible();
+
+    await page.getByRole('link', {name: 'Register', exact: true}).click();
+
+    await expect(page).toHaveURL('/register');
+    await expect(page.getByRole('heading', {name: 'Create your account!'})).toBeVisible();
+    await expect(expired(page)).toHaveCount(0);
+
+    await page.goBack();
+
+    await expect(page).toHaveURL('/login');
+    await expect(logInButton(page)).toBeVisible();
+    await expect(expired(page)).toHaveCount(0);
+  }
+);
+
+test('"Dismiss" closes a message shown above the page', {tag: ['@LOG-27']}, async ({page}) => {
+  const {username, password} = await expireOnTheList(page);
+  await circle(page).click();
+  await expect(page).toHaveURL('/login');
+  await expect(expired(page)).toBeVisible();
+
+  await page.getByRole('button', {name: 'Dismiss', exact: true}).click();
+
+  await expect(expired(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(logInButton(page)).toBeVisible();
+  await expect(authForm(page).username).toBeVisible();
+
+  await logIn(page, username, password);
+  await expect(page).toHaveURL('/');
+  await page.route('**/api/auth/logout', (route) => route.abort());
+  await userMenu(page, username).click();
+  await page.getByRole('button', {name: 'Log out'}).click();
+  const message = page.getByRole('alert');
+  await expect(message.getByText(GENERIC, {exact: true})).toBeVisible();
+  await expectAbove(topBar(page), message);
+
+  await message.getByRole('button', {name: 'Dismiss', exact: true}).click();
+
+  await expect(message).toHaveCount(0);
+  await expect(page).toHaveURL('/');
+  await expect(topBar(page)).toBeVisible();
+  await expect(userMenu(page, username)).toBeVisible();
 });
