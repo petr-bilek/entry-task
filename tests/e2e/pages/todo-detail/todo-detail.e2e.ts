@@ -57,7 +57,10 @@ test(
   async ({page}) => {
     const text = 'Two litres\nSemi-skimmed\n\nFrom the shop on the corner';
     await registerUser(page.request);
-    await addTodosFromFirstKey(page, [{title: 'Call Anna'}, {title: 'Buy milk', description: text}]);
+    await addTodosFromFirstKey(page, [
+      {title: 'Call Anna'},
+      {title: 'Buy milk', description: text},
+    ]);
     await page.goto('/');
 
     await page.getByRole('link', {name: 'Buy milk', exact: true}).click();
@@ -698,5 +701,31 @@ test(
     await expect(page.getByRole('link', {name: 'Buy milk', exact: true})).toHaveCount(0);
     await settled(page);
     expect(await seen.seen()).toEqual([]);
+  }
+);
+
+test(
+  'a click in the open "More" menu of a todo in the list does not open its detail',
+  {tag: ['@DET-27']},
+  async ({page}) => {
+    await registerUser(page.request);
+    await addTodosFromFirstKey(page, [{title: 'Buy milk'}]);
+    await page.goto('/');
+    await page.getByRole('button', {name: 'More', exact: true}).click();
+    // The menu has no role or name: its box is the parent of its buttons (XPath `..`).
+    const menu = page.getByRole('button', {name: 'Delete', exact: true}).locator('..');
+    await expect(menu).toBeVisible();
+
+    // On the left edge at half the height: the padding of the menu beside its buttons.
+    const box = await menu.boundingBox();
+    if (!box) throw new Error('The menu is not on the page.');
+    await menu.click({position: {x: 2, y: box.height / 2}});
+
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('button', {name: 'Delete', exact: true})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'More', exact: true})).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
   }
 );

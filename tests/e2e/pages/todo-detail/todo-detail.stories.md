@@ -239,3 +239,10 @@ tab is shown by the app on any page; on the detail it is DET-22, on the form a s
 - Given the user has todos "Buy milk" ("ZEN00001") and "Call Anna"
 - When they open "/todos/ZEN00001/" (with a slash at the end) and click "Delete"
 - Then the list "/" opens with "Call Anna" and without "Buy milk", and "Task not found" is never shown on the way
+
+## DET-27 · A click in the open "More" menu of a todo in the list does not open its detail
+
+- Who: user · Display: both · Status: test
+- Given the user has a todo "Buy milk" ("ZEN00001") on "/" and has opened its "More" menu
+- When they click inside the menu beside its buttons, on its edge
+- Then the page stays on "/" and the menu stays open
