@@ -52,16 +52,18 @@ final readonly class ProblemExceptionListener
     }
 
     /**
-     * Anything that is not an HTTP exception by now is a bug: 500 without the message, which stays in the log.
+     * Anything that is not an HTTP exception by now is a bug: 500 without the message, which stays in the log. A 5xx HTTP
+     * exception does not show its message either.
      */
     public function __invoke(ExceptionEvent $event): void
     {
         $exception = $event->getThrowable();
 
         if ($exception instanceof HttpExceptionInterface) {
+            $status = $exception->getStatusCode();
             $previous = $exception->getPrevious();
             $body = $previous instanceof ValidationFailedException ? self::validationProblem($previous) : [];
-            $response = Problem::response($exception->getStatusCode(), $exception->getMessage(), $body, $exception->getHeaders());
+            $response = Problem::response($status, $status >= 500 ? null : $exception->getMessage(), $body, $exception->getHeaders());
         } else {
             $response = Problem::response(500);
         }

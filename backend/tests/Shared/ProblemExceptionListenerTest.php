@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Tests\Shared;
 
 use App\Todo\Domain\TodoNotFound;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Messenger\Envelope;
@@ -45,11 +47,21 @@ final class ProblemExceptionListenerTest extends KernelTestCase
         self::assertSame(404, $response->getStatusCode());
     }
 
-    public function testServerErrorHidesTheException(): void
+    /**
+     * @return iterable<string, array{\Throwable, int}>
+     */
+    public static function serverErrors(): iterable
     {
-        $response = $this->dispatch(new \RuntimeException('secret detail'));
+        yield 'any exception' => [new \RuntimeException('secret detail'), 500];
+        yield '5xx HTTP exception' => [new ServiceUnavailableHttpException(null, 'secret detail'), 503];
+    }
 
-        self::assertSame(500, $response->getStatusCode());
+    #[DataProvider('serverErrors')]
+    public function testServerErrorHidesTheException(\Throwable $exception, int $status): void
+    {
+        $response = $this->dispatch($exception);
+
+        self::assertSame($status, $response->getStatusCode());
         self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
         $content = (string) $response->getContent();
         $body = json_decode($content, true, flags: \JSON_THROW_ON_ERROR);
