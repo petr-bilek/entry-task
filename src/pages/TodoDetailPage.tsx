@@ -1,5 +1,5 @@
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {Link, useNavigate, useParams} from 'react-router';
 import styled from 'styled-components';
@@ -101,6 +101,13 @@ const Toggle = styled.button`
   }
 `;
 
+// A 401 and another user's session are AuthProvider's: it logs out or reloads the user and the todos.
+const isSessionError = (error: unknown) =>
+  error instanceof ApiError &&
+  (error.status === 401 || error.problem?.type === SESSION_USER_MISMATCH);
+
+const todoPath = (key: string) => `/todos/${encodeURIComponent(key)}`;
+
 function Header({title, todoKey}: {title: string; todoKey?: string}) {
   const {t} = useTranslation();
 
@@ -127,11 +134,7 @@ export function TodoDetailPage() {
 
   const onMutate = () => setActionError(undefined);
   const onError = (error: Error) => {
-    // A 401 and another user's session are AuthProvider's: it logs out or reloads the user and the todos.
-    const session =
-      error instanceof ApiError &&
-      (error.status === 401 || error.problem?.type === SESSION_USER_MISMATCH);
-    if (session) return;
+    if (isSessionError(error)) return;
     setActionError(errorMessages(error).message);
     // The todo may be out of date (changed or deleted meanwhile): reload it and the list under the message.
     return queryClient.invalidateQueries({queryKey: ['todos']});
@@ -144,26 +147,34 @@ export function TodoDetailPage() {
     onError,
   });
   const remove = useMutation({
-    mutationFn: () => deleteTodo(user.id, key),
+    // The key as a variable: the callbacks below are those of the latest render, maybe of another todo by then.
+    mutationFn: (deleted: string) => deleteTodo(user.id, deleted),
     onMutate,
-    // Away first, then drop the detail: refetched while still open, it would flash "Task not found".
     // The list loses the todo at once, so it does not show it until the refresh is in.
-    onSuccess: () => {
+    // Still on this detail: to the list in its place (Back must not lead to the deleted todo), and the detail's query
+    // goes with the page (effect below). Removed while the page is still rendered, it would be built anew and fetched
+    // (404, "Task not found"). The user left meanwhile: nothing renders it, it goes now.
+    onSuccess: (_, deleted) => {
       queryClient.setQueryData<Todo[]>(['todos'], (todos) =>
-        todos?.filter((other) => other.key !== key)
+        todos?.filter((other) => other.key !== deleted)
       );
-      void navigate('/');
-      queryClient.removeQueries({queryKey: ['todos', key]});
+      if (window.location.pathname === todoPath(deleted)) void navigate('/', {replace: true});
+      else queryClient.removeQueries({queryKey: ['todos', deleted]});
       return queryClient.invalidateQueries({queryKey: ['todos'], exact: true});
     },
     onError,
   });
   const busy = toggle.isPending || remove.isPending;
+  const deleted = remove.isSuccess ? remove.variables : undefined;
+  useEffect(() => {
+    if (!deleted) return undefined;
+    return () => queryClient.removeQueries({queryKey: ['todos', deleted]});
+  }, [deleted, queryClient]);
 
   const documentTitle = (
     <title>
       {t('todoDetail.documentTitle', {
-        title: todo.data?.title ?? (notFound ? t('todoDetail.notFound') : key),
+        title: notFound ? t('todoDetail.notFound') : (todo.data?.title ?? key),
       })}
     </title>
   );
@@ -178,7 +189,7 @@ export function TodoDetailPage() {
   }
 
   // A failed load or reload (after an action) offers "Try again", above the todo when there is one, as on the list.
-  const loadError = todo.isError && !todo.isFetching && (
+  const loadError = todo.isError && !todo.isFetching && !isSessionError(todo.error) && (
     <Alert
       action={
         <Button $variant="ghost" onClick={() => void todo.refetch()}>
@@ -220,7 +231,7 @@ export function TodoDetailPage() {
           <CheckMark $checked={done} aria-hidden />
           {t(done ? 'todoDetail.markIncomplete' : 'todoDetail.markCompleted')}
         </Toggle>
-        <Button $variant="danger" disabled={busy} onClick={() => remove.mutate()}>
+        <Button $variant="danger" disabled={busy} onClick={() => remove.mutate(key)}>
           {t('todoDetail.delete')}
         </Button>
       </Actions>

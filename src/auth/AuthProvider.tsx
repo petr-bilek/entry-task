@@ -1,6 +1,7 @@
 import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query';
 import {createContext, type ReactNode, useContext, useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
+import {useNavigate} from 'react-router';
 import styled from 'styled-components';
 import {getMe, logout} from '../api/auth';
 import {ApiError} from '../api/client';
@@ -55,6 +56,7 @@ function setUser(queryClient: QueryClient, user: User | null) {
 export function AuthProvider({children}: {children: ReactNode}) {
   const {t} = useTranslation();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [notice, setNotice] = useState<Message>();
   // A 401 of a request that ends while the user logs out is no expired session.
   const loggingOut = useRef(false);
@@ -74,10 +76,17 @@ export function AuthProvider({children}: {children: ReactNode}) {
       if (error.problem?.type === SESSION_USER_MISMATCH) {
         setNotice({key: 'error.sessionUserMismatch'});
         // A failed refetch keeps the app with the last user: the error goes to the notice, not to the start screen.
-        void queryClient
-          .refetchQueries({queryKey: ['me']}, {throwOnError: true})
-          .catch((refetchError: unknown) => setNotice(errorMessages(refetchError).message))
-          .finally(() => queryClient.removeQueries({queryKey: ['todos']}));
+        // Otherwise to the list: an open todo of the previous user would show the current user's todo under its key.
+        void queryClient.refetchQueries({queryKey: ['me']}, {throwOnError: true}).then(
+          () => {
+            queryClient.removeQueries({queryKey: ['todos']});
+            void navigate('/');
+          },
+          (refetchError: unknown) => {
+            setNotice(errorMessages(refetchError).message);
+            queryClient.removeQueries({queryKey: ['todos']});
+          }
+        );
       } else if (
         error.status === 401 &&
         error.path !== '/api/auth/login' &&
@@ -99,7 +108,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       unsubscribeQueries();
       unsubscribeMutations();
     };
-  }, [queryClient]);
+  }, [queryClient, navigate]);
 
   if (me.isPending) return <Spinner />;
   // Only without a user loaded: a failed refetch after a 409 keeps the app (notice above).
