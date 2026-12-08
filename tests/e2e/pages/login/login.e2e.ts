@@ -409,3 +409,26 @@ test('spaces around the username at login are dropped', {tag: ['@LOG-24']}, asyn
   await expect(page).toHaveURL('/');
   await expect(userMenu(page, username)).toBeVisible();
 });
+
+test('Tab out of the user menu closes it', {tag: ['@LOG-23']}, async ({page}) => {
+  const {username} = await registerUser(page.request);
+  await page.goto('/');
+  const trigger = userMenu(page, username);
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const logOut = page.getByRole('button', {name: 'Log out'});
+  await expect(logOut).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(logOut).toBeFocused();
+
+  await page.keyboard.press('Tab');
+
+  await expect(page.getByRole('link', {name: 'Add task'})).toBeFocused();
+  await expect(logOut).toBeHidden();
+});
+
+test('the tab title names the Login page', {tag: ['@LOG-25']}, async ({page}) => {
+  await openLoginAsVisitor(page);
+
+  await expect(page).toHaveTitle('Log in - Zentask');
+});

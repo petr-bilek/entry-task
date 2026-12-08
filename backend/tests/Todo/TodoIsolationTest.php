@@ -34,6 +34,21 @@ final class TodoIsolationTest extends ApiTestCase
         self::assertSame(['key' => 'ZEN00001', 'title' => 'Brenda’s', 'description' => 'Keep me', 'done' => false], $this->body());
     }
 
+    public function testListHasOnlyOwnTodos(): void
+    {
+        $this->register('Brenda');
+        $this->createTodo('Brenda’s first');
+        $this->createTodo('Brenda’s second');
+        $this->client->restart();
+        $this->register('Anette');
+        $this->createTodo('Anette’s', 'Mine');
+
+        $this->client->request('GET', '/api/todos');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame([['key' => 'ZEN00001', 'title' => 'Anette’s', 'description' => 'Mine', 'done' => false]], $this->body());
+    }
+
     public function testKeyOfAnotherUserIsNotFound(): void
     {
         $this->register('Brenda');
