@@ -10,7 +10,7 @@ import {Alert} from '../components/Alert';
 import {Button} from '../components/Button';
 import {Spinner} from '../components/Spinner';
 import {
-  errorMessages,
+  errorMessage,
   type Message,
   messageText,
   SESSION_USER_MISMATCH,
@@ -94,7 +94,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
             queryClient.removeQueries({queryKey: ['todos']});
             void navigate('/');
           },
-          (refetchError: unknown) => setNotice(errorMessages(refetchError).message)
+          (refetchError: unknown) => setNotice(errorMessage(refetchError))
         );
       } else if (
         error.status === 401 &&
@@ -131,7 +131,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
             </Button>
           }
         >
-          {messageText(t, errorMessages(me.error).message!)}
+          {messageText(t, errorMessage(me.error))}
         </Alert>
       </StartError>
     );
@@ -151,7 +151,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       logout()
         .then(
           () => setUser(queryClient, null),
-          (error: unknown) => setNotice(errorMessages(error).message)
+          (error: unknown) => setNotice(errorMessage(error))
         )
         .finally(() => {
           loggingOut.current = false;

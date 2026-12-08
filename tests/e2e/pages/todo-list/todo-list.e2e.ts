@@ -20,6 +20,7 @@ import {
   greeting,
   type NewTodo,
   switchToB,
+  title,
   todosOfCurrentUser,
   todosOfUser,
   tryAgain,
@@ -608,5 +609,44 @@ test(
     await expect(page.getByText(MISMATCH, {exact: true})).toHaveCount(1);
     await expect(tryAgain(page)).toHaveCount(0);
     expect(await seen.seen()).toEqual([]);
+  }
+);
+
+test(
+  'a todo deleted from the list is not shown again on the way forward to its detail',
+  {tag: ['@LIST-22']},
+  async ({page}) => {
+    // Neither text may be on the detail even for a moment before the answer. Installed before the first load (an init
+    // script reaches only later loads; the way forward is no load) and started just before going forward.
+    const seen = await watchTexts(page, ['Buy milk', 'Delete'], '/todos/ZEN00001', true);
+    await openList(page, [{title: 'Buy milk'}]);
+    const answer = gate();
+    let holding = false;
+    await page.route('**/api/todos/ZEN00001', async (route) => {
+      if (holding && route.request().method() === 'GET') await answer.opened;
+      await route.fallback();
+    });
+    await page.getByRole('link', {name: 'Buy milk', exact: true}).click();
+    await expect(title(page, 'Buy milk')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL('/');
+
+    await more(page, 'Buy milk').click();
+    await item(page, 'Buy milk').getByRole('button', {name: 'Delete', exact: true}).click();
+    await expect(item(page, 'Buy milk')).toHaveCount(0);
+    holding = true;
+    await seen.start();
+    await page.goForward();
+
+    await expect(page).toHaveURL('/todos/ZEN00001');
+    await expect(loading(page.getByRole('main'))).toBeVisible();
+    await expect(title(page, 'Buy milk')).toHaveCount(0);
+    await expect(page.getByText('Buy milk')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Delete', exact: true})).toHaveCount(0);
+    expect(await seen.seen()).toEqual([]);
+
+    answer.open();
+
+    await expect(title(page, 'Task not found')).toBeVisible();
   }
 );

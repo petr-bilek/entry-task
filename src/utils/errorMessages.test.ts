@@ -1,6 +1,12 @@
 import {ApiError} from '../api/client';
 import type {Problem} from '../api/types';
-import {errorMessages, formErrorMessages, isSessionError, messageText} from './errorMessages';
+import {
+  errorMessage,
+  errorMessages,
+  formErrorMessages,
+  isSessionError,
+  messageText,
+} from './errorMessages';
 
 // The type the backend sends (SessionUserListener), written out so that a typo in the module fails the test.
 const SESSION_USER_MISMATCH = 'urn:zentask:problem:session-user-mismatch';
@@ -104,6 +110,28 @@ describe('isSessionError', () => {
     ['a network failure', new TypeError('Failed to fetch')],
   ])('%s is not', (_, error) => {
     expect(isSessionError(error)).toBe(false);
+  });
+});
+
+describe('errorMessage', () => {
+  test('an answer with a message gives it', () => {
+    const error = apiError('POST', '/api/todos/ZEN00001/complete', 404, {
+      detail: 'Todo "ZEN00001" was not found.',
+    });
+
+    expect(errorMessage(error)).toEqual({text: 'Todo "ZEN00001" was not found.'});
+  });
+
+  test.each([
+    [
+      'a 422 with violations',
+      apiError('GET', '/api/todos', 422, {
+        violations: [{propertyPath: 'key', title: 'This value is not valid.'}],
+      }),
+    ],
+    ['a 409 on register', apiError('POST', '/api/auth/register', 409)],
+  ])('%s, which maps to fields only, gives the generic text', (_, error) => {
+    expect(errorMessage(error)).toEqual({key: 'error.generic'});
   });
 });
 

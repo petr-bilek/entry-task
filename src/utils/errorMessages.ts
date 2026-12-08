@@ -55,5 +55,10 @@ export function formErrorMessages(error: unknown, fieldNames: string[]): ErrorMe
   return generic();
 }
 
+// The one message of a page load or an action without form fields: an answer that maps to fields only (a 422 with
+// violations, a taken username) would otherwise show nothing.
+export const errorMessage = (error: unknown): Message =>
+  errorMessages(error).message ?? {key: 'error.generic'};
+
 export const messageText = (t: (key: string) => string, message: Message) =>
   'key' in message ? t(message.key) : message.text;

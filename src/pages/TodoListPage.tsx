@@ -18,7 +18,7 @@ import {Menu} from '../components/Menu';
 import {Spinner} from '../components/Spinner';
 import {colors, fontSizes, fontWeights, monoFontFamily, radii} from '../theme/tokens';
 import {formatDate} from '../utils/date';
-import {errorMessages, isSessionError, type Message, messageText} from '../utils/errorMessages';
+import {errorMessage, isSessionError, type Message, messageText} from '../utils/errorMessages';
 import {splitTodos} from '../utils/sections';
 
 const Head = styled.div`
@@ -150,7 +150,7 @@ function TodoItem({todo, userId, onError}: ItemProps) {
     onSuccess: () => queryClient.invalidateQueries({queryKey: ['todos']}),
     onError: (error) => {
       if (isSessionError(error)) return;
-      onError(errorMessages(error).message);
+      onError(errorMessage(error));
       // The list may be out of date (a todo deleted meanwhile answers 404): reload it under the message.
       return queryClient.invalidateQueries({queryKey: ['todos']});
     },
@@ -190,7 +190,12 @@ function TodoItem({todo, userId, onError}: ItemProps) {
             {label: t('todoList.edit'), onSelect: () => void navigate(`/todos/${todo.key}/edit`)},
             {
               label: t('todoList.delete'),
-              onSelect: () => mutate(() => deleteTodo(userId, todo.key)),
+              // The todo's detail goes too: the browser's Forward would otherwise show the deleted todo from the cache.
+              onSelect: () =>
+                mutate(async () => {
+                  await deleteTodo(userId, todo.key);
+                  queryClient.removeQueries({queryKey: ['todos', todo.key]});
+                }),
               danger: true,
             },
           ]}
@@ -247,7 +252,7 @@ export function TodoListPage() {
             </Button>
           }
         >
-          {messageText(t, errorMessages(todos.error).message!)}
+          {messageText(t, errorMessage(todos.error))}
         </Alert>
       )}
       {actionError && <Alert>{messageText(t, actionError)}</Alert>}

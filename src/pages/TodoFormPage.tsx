@@ -16,7 +16,7 @@ import {Spinner} from '../components/Spinner';
 import {TextField} from '../components/TextField';
 import {
   type ErrorMessages,
-  errorMessages,
+  errorMessage,
   formErrorMessages,
   isSessionError,
   type Message,
@@ -177,7 +177,7 @@ export function TodoFormPage() {
         </Button>
       }
     >
-      {messageText(t, errorMessages(todo.error).message!)}
+      {messageText(t, errorMessage(todo.error))}
     </Alert>
   );
 

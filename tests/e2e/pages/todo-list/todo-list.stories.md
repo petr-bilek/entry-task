@@ -203,3 +203,13 @@ pages DET-22 and FORM-10.
 - Then until that answer the first tab shows no "Try again"
 - And after it the first tab shows "Hello <B's username>!" and "Call Anna", and "You are signed in as another user in
   another tab. Nothing was saved." once, without "Try again"
+
+## LIST-22 · A todo deleted from the list is not shown again on the way forward to its detail
+
+- Who: user · Display: both · Status: test
+- Given the user has opened the detail of "Buy milk" from the list and gone back to the list with the browser's back
+  button
+- When they click "More" at "Buy milk" and then "Delete", and once "Buy milk" has disappeared they go forward in the
+  browser to its detail, with the answer with the todo delayed
+- Then until the answer neither "Buy milk" nor "Delete" is shown, only "Loading…"
+- And after it the page shows "Task not found"

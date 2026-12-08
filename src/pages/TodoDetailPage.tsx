@@ -16,7 +16,7 @@ import {CheckMark} from '../components/Checkbox';
 import {Icon} from '../components/Icon';
 import {Spinner} from '../components/Spinner';
 import {colors, fontSizes, fontWeights, monoFontFamily} from '../theme/tokens';
-import {errorMessages, isSessionError, type Message, messageText} from '../utils/errorMessages';
+import {errorMessage, isSessionError, type Message, messageText} from '../utils/errorMessages';
 
 const Head = styled.div`
   display: flex;
@@ -125,7 +125,7 @@ export function TodoDetailPage() {
   const onMutate = () => setActionError(undefined);
   const onError = (error: Error) => {
     if (isSessionError(error)) return;
-    setActionError(errorMessages(error).message);
+    setActionError(errorMessage(error));
     // The todo may be out of date (changed or deleted meanwhile): reload it and the list under the message.
     return queryClient.invalidateQueries({queryKey: ['todos']});
   };
@@ -192,7 +192,7 @@ export function TodoDetailPage() {
         </Button>
       }
     >
-      {messageText(t, errorMessages(todo.error).message!)}
+      {messageText(t, errorMessage(todo.error))}
     </Alert>
   );
 
